@@ -124,4 +124,4 @@ function reloadBars() {
 }
 
 // Periodically check for monitor changes
-setInterval(reloadBars, 1000);
+setInterval(reloadBars, 10000);

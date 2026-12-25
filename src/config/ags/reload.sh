@@ -1,19 +1,19 @@
-#!/usr/bin/bash
-DIRECTORY_TO_OBSERVE="."
-function block_for_change {
-    inotifywait --recursive \
-        --event modify,move,create,delete \
-        $DIRECTORY_TO_OBSERVE
+#!/usr/bin/env bash
+# Dev helper: restart AGS whenever a file in this folder changes.
+# Start it by hand while tweaking styles or the bar, then Ctrl+C when done.
+
+cd "$(dirname "$0")" || exit 1
+
+restart_ags() {
+    pkill -x ags
+    sleep 0.3
+    nohup ags >/dev/null 2>&1 &
 }
 
-function run {
-    pkill ags && hyprctl dispatch exec ags
-}
+restart_ags
 
-while true; do
-    inotifywait --recursive \
-        --event create,delete,modify,move \
-        $DIRECTORY_TO_OBSERVE
-    pkill ags && hyprctl dispatch exec ags
-    echo HELLO
+while inotifywait -qq --recursive \
+    --event create,delete,modify,move \
+    .; do
+    restart_ags
 done

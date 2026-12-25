@@ -86,6 +86,9 @@ function ClientTitle() {
 	});
 }
 
+// Disabled: the CPU/RAM widgets are off in bar.js. The top/free polling
+// here was the only thing running it, so it's commented out, not deleted.
+/*
 function SystemInfo() {
 	const divide = ([total, free]) => free / total;
 
@@ -153,6 +156,7 @@ function SystemInfo() {
 
 	return system;
 }
+*/
 
 function PowerMenu() {
 	const powermenu = Button({
@@ -624,7 +628,7 @@ export default {
 	NetworkInfo,
 	PowerMenu,
 	Notification,
-	SystemInfo,
+	// SystemInfo,  (disabled, see above)
 	Gap,
 	Separator,
 	Media,
