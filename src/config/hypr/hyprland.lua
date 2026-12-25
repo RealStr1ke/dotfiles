@@ -99,7 +99,8 @@ local keys = {
 	alt   = "ALT",
 }
 
-local wallpaper = "/home/str1ke/.dotfiles/assets/wallpapers/collection/discord-snowsgiving/OM_snowyjapan.png"
+local home = os.getenv("HOME")
+local wallpaper = home .. "/.dotfiles/assets/wallpapers/collection/discord-snowsgiving/OM_snowyjapan.png"
 
 --- [ AUTOSTART ] ---
 hl.on("hyprland.start", function()
@@ -108,6 +109,12 @@ hl.on("hyprland.start", function()
 
 	-- aylur's gtk shell --
 	hl.exec_cmd("ags")
+
+	-- wallpaper (wallpaper.ts starts awww-daemon itself) --
+	hl.exec_cmd("~/.config/hypr/scripts/tools/wallpaper.ts set " .. wallpaper)
+
+	-- idle lock, see hypridle.conf --
+	hl.exec_cmd("hypridle")
 
 	-- copyq daemon --
 	-- hl.exec_cmd("copyq")
