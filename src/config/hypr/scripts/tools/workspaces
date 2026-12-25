@@ -1,8 +1,35 @@
 #!/usr/bin/env sh
 
-focused=$(hyprctl monitors -j | jq -rc '[ .[].focused ] | index(true)')
+# Per-monitor workspaces: the focused monitor's index is prefixed to the
+# workspace number (monitor 0 -> 1-9, monitor 1 -> 11-19, monitor 2 -> 21-29...).
+#
+# Usage:
+#   workspaces focus <n>        # focus workspace <n> on focused monitor
+#   workspaces move <n>         # move window to it and follow
+#   workspaces move-silent <n>  # move window to it, stay put
+
+set -eu
 
 dispatcher=$1
 workspace=$2
 
-hyprctl dispatch "$dispatcher" "$focused$workspace"
+focused=$(hyprctl monitors -j | jq -r '[ .[].focused ] | index(true)')
+id=$((focused * 10 + workspace))
+
+case "$dispatcher" in
+    focus)
+        expr="hl.dsp.focus({ workspace = $id })"
+        ;;
+    move)
+        expr="hl.dsp.window.move({ workspace = $id })"
+        ;;
+    move-silent)
+        expr="hl.dsp.window.move({ workspace = $id, follow = false })"
+        ;;
+    *)
+        echo "unknown dispatcher: $dispatcher" >&2
+        exit 1
+        ;;
+esac
+
+hyprctl dispatch "$expr"
