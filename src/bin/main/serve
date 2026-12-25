@@ -1,49 +1,85 @@
-#!/usr/bin/env python2
-import sys, os
-import SimpleHTTPServer
-args = sys.argv[1:]
+#!/usr/bin/env python3
+"""serve - serve a directory (or a single file's directory) over HTTP.
 
-if len(args) and (args[0] == "-h" or args[0] == "--help"):
-  print """
-Serve a file (or the current directory)
-http://benalman.com/
+Opens the page in your browser with xdg-open unless you're in an SSH session
+or pass --no-open. Unknown file types are served as UTF-8 text so they show up
+in the browser instead of downloading.
+"""
 
-Usage: %s [PORT] [FILE]
+import argparse
+import os
+import subprocess
+import sys
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import quote
 
-If a port isn't specified, use 8080. If a file isn't specified, serve the
-current directory. Once started, open the specified file (or the current
-directory) with the default web browser.
 
-Copyright (c) 2012 "Cowboy" Ben Alman
-Licensed under the MIT license.
-http://benalman.com/about/license/""" % os.path.basename(sys.argv[0])
-  sys.exit()
+class Handler(SimpleHTTPRequestHandler):
+	extensions_map = {
+		**SimpleHTTPRequestHandler.extensions_map,
+		'': 'text/plain; charset=utf-8',
+	}
 
-# Get port, if specified.
-port = 8080
-if len(args) and args[0].isdigit():
-  port = int(args[0])
-  args = args[1:] # Shift args.
+	def guess_type(self, path):
+		ctype = super().guess_type(path)
+		if ctype.startswith('text/') and 'charset' not in ctype:
+			ctype += '; charset=utf-8'
+		return ctype
 
-# Get file, if specified.
-file = args[0] if len(args) else ""
 
-# If not in an SSH session, open the URL in the default handler.
-if not "SSH_TTY" in os.environ:
-  os.system("open 'http://localhost:%d/%s'" % (port, file))
+def parse_args():
+	parser = argparse.ArgumentParser(
+		description='Serve a directory (or a file’s directory) over HTTP.',
+	)
+	parser.add_argument('path', nargs='?', default='.',
+		help='directory to serve, or a file to open (default: current directory)')
+	parser.add_argument('-p', '--port', type=int, default=8080,
+		help='port to listen on (default: 8080)')
+	parser.add_argument('-b', '--bind', default='127.0.0.1',
+		help='address to bind to (default: 127.0.0.1; use 0.0.0.0 for LAN access)')
+	parser.add_argument('--no-open', action='store_true',
+		help="don't open a browser window")
+	return parser.parse_args()
 
-# Redefining the default content-type to text/plain instead of the default
-# application/octet-stream allows "unknown" files to be viewable in-browser
-# as text instead of being downloaded, which makes me happy.
-extensions_map = SimpleHTTPServer.SimpleHTTPRequestHandler.extensions_map
-# Set the default content type to text/plain.
-extensions_map[""] = "text/plain"
-# Serving everything as UTF-8 by default makes funky characters render
-# correctly and shouldn't break anything (per Mathias Bynens).
-for key, value in extensions_map.items():
-  extensions_map[key] = value + "; charset=UTF-8"
 
-# Start the server using the default .test method, because I'm lazy (the port
-# is still grabbed from sys.argv[1]).
-sys.argv = [sys.argv[0], port]
-SimpleHTTPServer.test()
+def main():
+	args = parse_args()
+
+	target = os.path.abspath(args.path)
+	if not os.path.exists(target):
+		sys.exit(f'serve: no such file or directory: {args.path}')
+
+	if os.path.isfile(target):
+		directory, page = os.path.dirname(target), os.path.basename(target)
+	else:
+		directory, page = target, ''
+
+	server = ThreadingHTTPServer(
+		(args.bind, args.port),
+		partial(Handler, directory=directory),
+	)
+
+	url = f'http://localhost:{args.port}/{quote(page)}'
+	print(f'Serving {directory} at {url} (Ctrl+C to stop)')
+
+	if not args.no_open and 'SSH_TTY' not in os.environ:
+		try:
+			subprocess.Popen(
+				['xdg-open', url],
+				stdout=subprocess.DEVNULL,
+				stderr=subprocess.DEVNULL,
+			)
+		except FileNotFoundError:
+			print('serve: xdg-open not found, open the URL manually', file=sys.stderr)
+
+	try:
+		server.serve_forever()
+	except KeyboardInterrupt:
+		print()
+	finally:
+		server.server_close()
+
+
+if __name__ == '__main__':
+	main()
