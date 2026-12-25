@@ -193,16 +193,17 @@ if (!notify) {
 	process.exit(0);
 }
 
+const ICON = `${process.env.XDG_RUNTIME_DIR ?? "/tmp"}/hyprpicker.png`;
 const colorName = closestColorName(hex);
 const summary = `Color: ${colorName}`;
 const body = `Hex: #${hex}`;
 
 try {
-	Bun.spawnSync(["magick", "-size", "1x1", `xc:#${hex}`, "/tmp/hyprpicker.png"]);
+	Bun.spawnSync(["magick", "-size", "1x1", `xc:#${hex}`, ICON]);
 } catch {}
 
 try {
-	Bun.spawnSync(["notify-send", "-i", "/tmp/hyprpicker.png", summary, body]);
+	Bun.spawnSync(["notify-send", "-i", ICON, summary, body]);
 } catch {
 	try {
 		Bun.spawnSync(["notify-send", summary, body]);
@@ -210,7 +211,7 @@ try {
 }
 
 try {
-	Bun.spawnSync(["rm", "/tmp/hyprpicker.png"]);
+	Bun.spawnSync(["rm", ICON]);
 } catch {}
 
 Bun.spawnSync(["wl-copy", hex]);
