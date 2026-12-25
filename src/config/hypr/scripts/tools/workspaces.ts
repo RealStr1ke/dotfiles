@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+// @ts-ignore: Bun provides this module at runtime.
 import { $ } from "bun";
 
 const [dispatcher, rawWorkspace] = process.argv.slice(2);

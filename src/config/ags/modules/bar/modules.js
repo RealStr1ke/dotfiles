@@ -8,8 +8,8 @@ function Launcher() {
 		className: 'bar-launcher',
 		orientation: 'h',
 		child: Button({
-			onPrimaryClick: () => exec('bash -c "~/.config/rofi/launcher.sh drun"'),
-			onSecondaryClick: () => exec('bash -c "~/.config/rofi/launcher.sh run"'),
+			onPrimaryClick: () => exec('vicinae toggle'),
+			onSecondaryClick: () => exec('vicinae toggle'),
 			child: Icon({
 				icon: `${App.configDir}/assets/images/hyprland-logo.png`,
 				size: 16,
@@ -46,7 +46,8 @@ function Workspaces(monitor) {
 					try {
 						// exec(`bash -c "~/.config/hypr/scripts/tools/workspaces workspace ${i}"`);
 						console.log(`Switching to workspace ${i}`);
-						exec(`hyprctl dispatch workspace ${i}`);
+						// exec(`hyprctl dispatch workspace ${i}`);
+						exec(`hyprctl dispatch "hl.dsp.focus({ workspace = ${i} })"`)
 					} catch (error) {
 						console.log(error);
 					}
