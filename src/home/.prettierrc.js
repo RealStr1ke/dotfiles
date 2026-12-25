@@ -1,15 +1,16 @@
-// prettier.config.js, .prettierrc.js, prettier.config.cjs, or .prettierrc.cjs
+// Formatting for JS/TS (and everything else Prettier supports).
+// Values mirror the formatting rules that used to live in eslint.config.mjs.
 
 /** @type {import("prettier").Config} */
 const config = {
+	useTabs: true,
 	tabWidth: 4,
-	trailingComma: 'all',
 	semi: true,
 	singleQuote: true,
+	trailingComma: 'all',
+	bracketSpacing: true,
 	bracketSameLine: true,
-	useTabs: true,
-
+	endOfLine: 'lf',
 };
 
 module.exports = config;
-
