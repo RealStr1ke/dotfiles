@@ -55,7 +55,7 @@ set -gx CLICOLOR 1
 set -gx XDG_CONFIG_HOME "$HOME/.config"
 
 # Set's the Homebrew temp directory for installations
-if is-executable "brew"
+if command -q brew
     set -gx HOMEBREW_TEMP (brew --prefix)/var/tmp
     # set -gx LIBRARY_PATH (brew --prefix)/lib:$LIBRARY_PATH
     # set -gx LDFLAGS "${LDFLAGS} -L$(brew --prefix)/lib"

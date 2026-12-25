@@ -1,4 +1,4 @@
 # If the starship binary exists, use it as the prompt
-if test -f (whereis starship | cut -d ' ' -f 2)
+if command -q starship
     starship init fish | source
 end

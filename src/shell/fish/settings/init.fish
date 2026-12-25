@@ -1,16 +1,11 @@
-# rbenv
-if is-executable rbenv
-    rbenv init - | source
-end
-
 # go
-if is-executable go
+if command -q go
     set --export GOPATH $HOME/go
     set --export PATH $GOPATH/bin $PATH
 end
 
 # Homebrew
-if is-executable brew
+if command -q brew
     brew shellenv | source
 end
 
@@ -29,12 +24,12 @@ end
 # end
 
 # Spotify TUI
-if is-executable spt
+if command -q spt
     spt --completions fish | source
 end
 
 # Atuin
-if is-executable atuin
+if command -q atuin
     atuin init fish | source
 end
 

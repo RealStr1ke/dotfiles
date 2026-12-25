@@ -1,0 +1,14 @@
+# Fisher installs plugins into these folders, along with its own files.
+# Ignore everything in them, then whitelist the files we own.
+# A new plugin is ignored automatically. A new file of ours needs a `!` line below.
+completions/*
+conf.d/*
+functions/*
+themes/*
+
+!completions/bun.fish
+!completions/fisher.fish
+!conf.d/fish_frozen_key_bindings.fish
+!conf.d/fish_frozen_theme.fish
+!functions/fisher.fish
+!functions/fuck.fish
