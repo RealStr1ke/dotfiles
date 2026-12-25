@@ -183,5 +183,6 @@
 	process = git-lfs filter-process
 	required = true
 
-[safe]
-	directory = *
+[include]
+	# Machine-local settings (not tracked), e.g. safe.directory for repos owned by other users
+	path = ~/.gitconfig.local
