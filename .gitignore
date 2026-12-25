@@ -14,3 +14,5 @@ config.active.toml
 core/src/themes/active.json
 src/config/ags/assets/styles/themes/active.scss
 src/config/waybar/themes/active.css
+# Fish universal variables (machine-local, churns constantly)
+src/shell/fish/fish_variables
