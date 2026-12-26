@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as path from 'path';
 import Dotfiles from '../core';
 import * as utils from './utils';
 
@@ -407,12 +409,27 @@ class CLI {
 		}
 	}
 
-	private install() {
+	private async install() {
 		if (!this.loadConfig()) return;
 		const dryRun = this.options.dryRun;
 		console.log(dryRun ? '🔍 Checking what install would change...' : '🚀 Installing dotfiles...');
 		if (this.options.verbose) console.log(`Options: force=${this.options.force}, dryRun=${dryRun}`);
-		this.dotfiles.install({ force: this.options.force, dryRun });
+		const ok = this.dotfiles.install({ force: this.options.force, dryRun });
+		if (ok) await this.ensureDefaultTheme();
+	}
+
+	// AGS needs themes/active.scss, which is gitignored, so a fresh clone has none.
+	// Set the default theme only when that file is missing, so an existing theme is never replaced.
+	private async ensureDefaultTheme() {
+		const activeTheme = path.join(utils.getDotfilesDir(), 'src/config/ags/assets/styles/themes/active.scss');
+		if (fs.existsSync(activeTheme)) return;
+
+		if (this.options.dryRun) {
+			console.log('Would set the default theme (catppuccin-mocha), since no theme is set yet.');
+			return;
+		}
+		console.log('No theme is set yet, so using catppuccin-mocha.');
+		await this.handleThemeCommand(['theme', 'set', 'catppuccin-mocha']);
 	}
 
 	private status() {
