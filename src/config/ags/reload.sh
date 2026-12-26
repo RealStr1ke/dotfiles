@@ -5,7 +5,7 @@
 cd "$(dirname "$0")" || exit 1
 
 restart_ags() {
-    pkill -x ags
+    ags -q 2>/dev/null || true
     sleep 0.3
     nohup ags >/dev/null 2>&1 &
 }

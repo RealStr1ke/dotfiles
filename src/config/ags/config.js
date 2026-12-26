@@ -123,5 +123,6 @@ function reloadBars() {
 	}
 }
 
-// Periodically check for monitor changes
-setInterval(reloadBars, 10000);
+// Move the bar as soon as Hyprland reports a monitor change
+hyprland.connect('monitor-added', reloadBars);
+hyprland.connect('monitor-removed', reloadBars);

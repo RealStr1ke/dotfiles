@@ -29,19 +29,44 @@ hl.monitor({
     scale    = "1.0",
 })
 
-hl.monitor({
-	output   = "eDP-2",
-	mode     = "1920x1200@165",
-	position = "0x0",
-	scale    = "1.0",
-})
+-- Device layout. layouts/hosts/devices.lua maps this machine's DMI product name to
+-- a folder under layouts/hosts/. The layout inside it is the contents of
+-- ~/.local/state/hypr/layout if that file exists, otherwise the device's
+-- default. Switch with: echo solo > ~/.local/state/hypr/layout && hyprctl reload
+local function read_file(path)
+	local f = io.open(path, "r")
+	if not f then return nil end
+	local contents = f:read("*a")
+	f:close()
+	return (contents:gsub("%s+$", ""))
+end
 
-hl.monitor({
-	output = "HDMI-A-1",
-	mode = "1920x1080@240",
-	position = "1920x0",
-	scale = "1.0",
-})
+local function file_exists(path)
+	local f = io.open(path, "r")
+	if f then f:close() return true end
+	return false
+end
+
+local config_dir = os.getenv("HOME") .. "/.config/hypr"
+local product = read_file("/sys/class/dmi/id/product_name") or ""
+local device = dofile(config_dir .. "/layouts/hosts/devices.lua")[product]
+	or { folder = "generic", default = "default" }
+local layout = read_file(os.getenv("HOME") .. "/.local/state/hypr/layout") or device.default
+
+local profile_path = config_dir .. "/layouts/hosts/" .. device.folder .. "/" .. layout .. ".lua"
+if not file_exists(profile_path) then
+	profile_path = config_dir .. "/layouts/hosts/" .. device.folder .. "/" .. device.default .. ".lua"
+end
+local profile = dofile(profile_path)
+
+for _, monitor in ipairs(profile.monitors) do
+	hl.monitor(monitor)
+end
+
+-- Screens this layout turns off. The catch-all rule above would otherwise keep them on.
+for _, output in ipairs(profile.disabled or {}) do
+	hl.monitor({ output = output, disabled = true })
+end
 
 
 --- [ APPLICATIONS ] ---
@@ -115,6 +140,9 @@ hl.on("hyprland.start", function()
 
 	-- idle lock, see hypridle.conf --
 	hl.exec_cmd("hypridle")
+
+	-- picks the device layout that matches the connected monitors (at login and on plug/unplug) --
+	hl.exec_cmd("~/.config/hypr/layouts/internal/layout-watch.ts")
 
 	-- copyq daemon --
 	-- hl.exec_cmd("copyq")
@@ -311,9 +339,12 @@ hl.window_rule({
     suppress_event = "maximize",
 })
 
--- Workspace monitor rules
-hl.workspace_rule({ workspace = 1, monitor = "eDP-2", default = true })
-hl.workspace_rule({ workspace = 11, monitor = "HDMI-A-1", default = true })
+-- Workspace monitor rules (from the device layout). A layout switch reapplies
+-- them. Workspaces stranded on a missing monitor are moved back by layout.ts
+-- when that monitor returns.
+for _, rule in ipairs(profile.workspaces) do
+	hl.workspace_rule(rule)
+end
 
 
 --- [ KEYBINDS ] ---
@@ -360,6 +391,9 @@ cmdBind(keybind({"XF86Calculator"}), apps.other.calculator)
 -- Lock Screen
 cmdBind(keybind({keys.super, keys.shift, "L"}), apps.other.hyprlock)
 cmdBind("switch:on:Lid Switch", apps.other.hyprlock)
+
+-- cycle this device's layouts (layouts/hosts/<device>/, see layouts/layout.ts) --
+cmdBind(keybind({keys.super, keys.shift, "G"}), "~/.config/hypr/layouts/layout.ts next")
 
 -- Media Control
 hl.bind("XF86AudioMedia", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
