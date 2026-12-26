@@ -40,7 +40,6 @@ quickshell = { source = "src/config/quickshell", target = "~/.config/quickshell"
 spotifyd = { source = "src/config/spotifyd", target = "~/.config/spotifyd", type = "folder", platform = "linux" }
 swaync = { source = "src/config/swaync", target = "~/.config/swaync", type = "folder", platform = "linux" }
 vicinae = { source = "src/config/vicinae", target = "~/.config/vicinae", type = "folder", platform = "linux" }
-wava = { source = "src/config/wava", target = "~/.config/wava", type = "folder", platform = "linux" }
 waypaper = { source = "src/config/waypaper", target = "~/.config/waypaper", type = "folder", platform = "linux" }
 wezterm = { source = "src/config/wezterm", target = "~/.config/wezterm", type = "folder" }
 wlogout = { source = "src/config/wlogout", target = "~/.config/wlogout", type = "folder", platform = "linux" }
