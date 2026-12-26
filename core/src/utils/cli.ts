@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import * as readline from 'readline';
 import * as path from 'path';
 import Dotfiles from '../core';
 import * as utils from './utils';
@@ -7,10 +8,11 @@ interface CliOptions {
 	force: boolean;
 	dryRun: boolean;
 	verbose: boolean;
+	yes: boolean;
 }
 
 class CLI {
-	private options: CliOptions = { force: false, dryRun: false, verbose: false };
+	private options: CliOptions = { force: false, dryRun: false, verbose: false, yes: false };
 	private dotfiles = new Dotfiles();
 
 	public async run(args: string[]) {
@@ -53,6 +55,7 @@ class CLI {
 			force: false,
 			dryRun: false,
 			verbose: false,
+			yes: false,
 		};
 
 		// Skip 'theme' command itself
@@ -386,8 +389,11 @@ class CLI {
 				case '-v':
 					this.options.verbose = true;
 					break;
+				case '--yes':
+				case '-y':
 				case '--headless':
-					// Install is always headless now. Accepted so existing scripts keep working.
+					// Skip the preview and the y/n question
+					this.options.yes = true;
 					break;
 				default:
 					console.error(`Unknown option: ${flag}`);
@@ -411,11 +417,54 @@ class CLI {
 
 	private async install() {
 		if (!this.loadConfig()) return;
-		const dryRun = this.options.dryRun;
-		console.log(dryRun ? '🔍 Checking what install would change...' : '🚀 Installing dotfiles...');
-		if (this.options.verbose) console.log(`Options: force=${this.options.force}, dryRun=${dryRun}`);
-		const ok = this.dotfiles.install({ force: this.options.force, dryRun });
+		const { force, dryRun, verbose, yes } = this.options;
+		if (verbose) console.log(`Options: force=${force}, dryRun=${dryRun}, yes=${yes}`);
+
+		// Dry run, or --yes/--headless: no preview and no question
+		if (dryRun || yes) {
+			console.log(dryRun ? '🔍 Checking what install would change...' : '🚀 Installing dotfiles...');
+			const ok = this.dotfiles.install({ force, dryRun });
+			if (ok) await this.ensureDefaultTheme();
+			return;
+		}
+
+		// Default: show what would change, then ask before linking
+		console.log('🔍 Checking what install would change...');
+		const previewOk = this.dotfiles.install({ force, dryRun: true });
+		if (!previewOk) return; // conflicts or errors were already printed; nothing changed
+
+		if (this.dotfiles.lastChanges === 0) {
+			console.log('Nothing to link. Everything is already in place.');
+		} else {
+			const input = this.questionInput();
+			if (!input) {
+				console.error('❌ No terminal to ask on. Run again with --yes (or --headless) to link without the question.');
+				process.exitCode = 1;
+				return;
+			}
+			const rl = readline.createInterface({ input, output: process.stdout });
+			const answer = await new Promise<string>((resolve) => rl.question('Link these now? [y/N] ', resolve));
+			rl.close();
+			if (!/^y(es)?$/i.test(answer.trim())) {
+				console.log('Cancelled. Nothing was changed.');
+				return;
+			}
+		}
+
+		console.log('🚀 Installing dotfiles...');
+		const ok = this.dotfiles.install({ force, dryRun: false });
 		if (ok) await this.ensureDefaultTheme();
+	}
+
+	// Where to read the y/n answer from. When install.sh is piped from curl, stdin isn't the
+	// terminal, so use /dev/tty if it's there.
+	private questionInput(): NodeJS.ReadableStream | null {
+		if (process.stdin.isTTY) return process.stdin;
+		try {
+			return fs.createReadStream('', { fd: fs.openSync('/dev/tty', 'r') });
+		} catch {
+			return null; // no controlling terminal (cron, CI, or a pipe with no tty)
+		}
 	}
 
 	// AGS needs themes/active.scss, which is gitignored, so a fresh clone has none.
@@ -459,6 +508,7 @@ class CLI {
 		console.log('Options:');
 		console.log('  --dry-run, -d   Show what would change; change nothing');
 		console.log('  --force, -f     Replace existing files (each is backed up first). For uninstall, answer yes');
+		console.log('  --yes, -y       Skip the preview and the y/n question (also --headless)');
 		console.log('  --verbose, -v   Show more output');
 		console.log('');
 		console.log('Examples:');

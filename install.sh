@@ -4,7 +4,7 @@
 # Install with: bash -c "$(curl -fsSL https://raw.githubusercontent.com/RealStr1ke/dotfiles/main/install.sh)"
 #
 # Usage:
-#   install.sh [--dry-run] [--force] [--verbose]
+#   install.sh [--dry-run] [--force] [--headless] [--verbose]
 #   install.sh --help
 #
 # Nothing is forced by default: --force is only passed to `dots` when you ask for it.
@@ -28,6 +28,7 @@ Usage: install.sh [options]
 
   --dry-run      show what would happen; change nothing
   --force        pass --force to dots
+  --headless     no preview or y/n question; link straight away
   --verbose      more output
   -h, --help     show this help
 EOF
@@ -41,12 +42,14 @@ die() {
 # ----- options (checked before anything is touched) -----
 dry_run=false
 force=false
+headless=false
 verbose=false
 
 for arg in "$@"; do
 	case "$arg" in
 		--dry-run|-d)          dry_run=true ;;
 		--force|-f)            force=true ;;
+		--headless)            headless=true ;;
 		--verbose|-v)          verbose=true ;;
 		-h|--help)             usage; exit 0 ;;
 		*)                     printf 'Unknown option: %s\n\n' "$arg" >&2; usage >&2; exit 2 ;;
@@ -110,6 +113,7 @@ fi
 args=(install)
 [[ "$dry_run" == true ]] && args+=(--dry-run)
 [[ "$force" == true ]] && args+=(--force)
+[[ "$headless" == true ]] && args+=(--headless)
 [[ "$verbose" == true ]] && args+=(--verbose)
 
 echo "Running: bun run main.ts ${args[*]}"

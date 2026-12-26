@@ -25,6 +25,8 @@ class Dotfiles {
 	private dotfilesPath: string;
 	private homeDir: string;
 	private entries: Entry[] | null = null;
+	// Links created or replaced by the last install() call
+	public lastChanges = 0;
 	private backupRoot: string;
 
 	constructor() {
@@ -213,6 +215,7 @@ class Dotfiles {
 			}
 		}
 
+		this.lastChanges = created + replaced;
 		const verb = dryRun ? 'would be' : 'were';
 		utils.log('info', `Summary: ${created} ${verb} linked, ${replaced} ${verb} replaced, ${correct} already correct, ${errors} error(s), ${entries.length} entries`);
 		if (dryRun) utils.log('info', 'Dry run complete: nothing was changed.');
