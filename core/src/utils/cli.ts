@@ -2,74 +2,41 @@ import Dotfiles from '../core';
 import * as utils from './utils';
 
 interface CliOptions {
-	headless: boolean;
-	interactive: boolean;
 	force: boolean;
 	dryRun: boolean;
 	verbose: boolean;
 }
 
 class CLI {
-	private options: CliOptions;
-	private dotfiles: Dotfiles;
-
-	constructor() {
-		this.options = {
-			headless: false,
-			interactive: false,
-			force: false,
-			dryRun: false,
-			verbose: false,
-		};
-
-		try {
-			this.dotfiles = new Dotfiles();
-			this.dotfiles.loadConfig();
-			this.dotfiles.checkRequirements();
-		} catch (error) {
-			console.error('❌ Initialization failed:', error);
-			process.exit(1);
-		}
-	}
+	private options: CliOptions = { force: false, dryRun: false, verbose: false };
+	private dotfiles = new Dotfiles();
 
 	public async run(args: string[]) {
-		const command = args[0];
+		const [command = 'help', ...flags] = args;
 
-		if (!command) {
-			console.error('No command provided. Use "help" to see available commands.');
-			process.exit(1);
-		}
-
-		// For theme command, handle arguments differently
 		if (command === 'theme') {
 			await this.handleThemeCommand(args);
 			return;
 		}
 
-		// For other commands, parse options normally
-		const { command: parsedCommand, options } = this.parseArgs(args);
-		Object.assign(this.options, options);
-
-		switch (parsedCommand) {
+		switch (command) {
 			case 'install':
-				this.install();
-				break;
+				this.parseFlags(flags);
+				return this.install();
 			case 'status':
-				this.status();
-				break;
-			case 'update':
-				this.update();
-				break;
+				this.parseFlags(flags);
+				return this.status();
 			case 'uninstall':
-				this.uninstall();
-				break;
+				this.parseFlags(flags);
+				return this.uninstall();
 			case 'help':
-				this.help();
-				break;
+			case '--help':
+			case '-h':
+				return this.help();
 			default:
-				console.error(`Unknown command: ${parsedCommand}`);
-				console.error('Available commands: install, status, update, uninstall, theme, help');
-				process.exit(1);
+				console.error(`Unknown command: ${command}`);
+				console.error('Commands: install, status, uninstall, theme, help');
+				process.exit(2);
 		}
 	}
 
@@ -81,8 +48,6 @@ class CLI {
 			apps?: string;
 			themeMode?: string;
 		} = {
-			headless: false,
-			interactive: false,
 			force: false,
 			dryRun: false,
 			verbose: false,
@@ -404,142 +369,84 @@ class CLI {
 		console.log('  dots theme preview ~/wallpaper.jpg --light    # Preview light theme');
 	}
 
-	private parseArgs(args: string[]): { command: string; options: CliOptions } {
-		const command = args[0];
-		const options: CliOptions = {
-			headless: false,
-			interactive: false,
-			force: false,
-			dryRun: false,
-			verbose: false,
-		};
-
-		args.slice(1).forEach((arg) => {
-			switch (arg) {
-				case '--headless':
-					options.headless = true;
-					break;
-				case '--interactive':
-					options.interactive = true;
+	private parseFlags(flags: string[]) {
+		for (const flag of flags) {
+			switch (flag) {
+				case '--dry-run':
+				case '-d':
+					this.options.dryRun = true;
 					break;
 				case '--force':
-					options.force = true;
-					break;
-				case '--dry-run':
-					options.dryRun = true;
+				case '-f':
+					this.options.force = true;
 					break;
 				case '--verbose':
-					options.verbose = true;
+				case '-v':
+					this.options.verbose = true;
 					break;
 				default:
-					console.error(`Unknown option: ${arg}`);
-					process.exit(1);
+					console.error(`Unknown option: ${flag}`);
+					console.error('Run "dots help" to see the options.');
+					process.exit(2);
 			}
-		});
-
-		return { command, options };
+		}
 	}
 
 	// ----- COMMANDS -----
-	private install() {
-		console.log('🚀 Installing dotfiles...');
-
-		// Determine mode - default to headless unless interactive is specified
-		const isHeadless = !this.options.interactive;
-
-		if (this.options.verbose) {
-			console.log(`Mode: ${isHeadless ? 'headless' : 'interactive'}`);
-			console.log(`Options: force=${this.options.force}, dryRun=${this.options.dryRun}`);
-		}
-
+	private loadConfig(): boolean {
 		try {
-			// Call the core install method with all parameters
-			this.dotfiles.install(isHeadless, this.options.force, this.options.dryRun);
-			console.log('✅ Install command completed');
-		} catch (error) {
-			console.error('❌ Install failed:', error);
-			process.exit(1);
+			this.dotfiles.loadConfig();
+			return true;
+		} catch (error: any) {
+			console.error(`❌ ${error?.message || error}`);
+			process.exitCode = 1;
+			return false;
 		}
+	}
+
+	private install() {
+		if (!this.loadConfig()) return;
+		const dryRun = this.options.dryRun;
+		console.log(dryRun ? '🔍 Checking what install would change...' : '🚀 Installing dotfiles...');
+		if (this.options.verbose) console.log(`Options: force=${this.options.force}, dryRun=${dryRun}`);
+		this.dotfiles.install({ force: this.options.force, dryRun });
 	}
 
 	private status() {
+		if (!this.loadConfig()) return;
 		console.log('📊 Checking dotfiles status...');
-
-		try {
-			const healthy = this.dotfiles.status();
-			if (!healthy) {
-				console.error('❌ Status check found problems');
-				process.exit(1);
-			}
-			console.log('✅ Status check completed');
-		} catch (error) {
-			console.error('❌ Status check failed:', error);
-			process.exit(1);
-		}
+		if (!this.dotfiles.status()) process.exitCode = 1;
 	}
 
-	private update() {
-		console.log('🔄 Updating/refreshing dotfiles symlinks...');
-
-		if (this.options.verbose) {
-			console.log('Note: Update performs the same operation as install - refreshing all symlinks');
-		}
-
-		// Determine mode - default to headless unless interactive is specified
-		const isHeadless = !this.options.interactive;
-
-		try {
-			// Call the core install method (same as install, just refreshes symlinks)
-			this.dotfiles.install(isHeadless, this.options.force, this.options.dryRun);
-			console.log('✅ Update command completed');
-		} catch (error) {
-			console.error('❌ Update failed:', error);
-			process.exit(1);
-		}
-	}
-
-	private uninstall() {
-		console.log('🗑️  Uninstalling dotfiles...');
-		console.log('⚠️  WARNING: This will remove all dotfiles symlinks!');
-
-		if (this.options.verbose) {
-			console.log(`Force mode: ${this.options.force}`);
-			console.log('This operation will remove all symlinks and the active state file');
-		}
-
-		// Call the core uninstall method with force flag
-		this.dotfiles.uninstall(this.options.force);
-
-		console.log('✅ Uninstall command completed');
+	private async uninstall() {
+		if (!this.loadConfig()) return;
+		console.log('🗑️  Removing dotfiles links...');
+		await this.dotfiles.uninstall({ force: this.options.force, dryRun: this.options.dryRun });
 	}
 
 	private help() {
 		console.log('🔧 Dotfiles Management CLI');
 		console.log('');
-		console.log('Usage: dotfiles <command> [options]');
+		console.log('Usage: dots <command> [options]');
 		console.log('');
 		console.log('Commands:');
-		console.log('  install     Install/setup the dotfiles symlinks');
-		console.log('  status      Show the current status of dotfiles');
-		console.log('  update      Update/refresh all symlinks (same as install)');
-		console.log('  uninstall   Remove all dotfiles symlinks (DANGEROUS!)');
+		console.log('  install     Link the dotfiles. Changes nothing if a link would replace a file');
+		console.log('  status      Show which links are correct and which are not');
+		console.log('  uninstall   Remove the links this repo owns (asks first)');
 		console.log('  theme       Manage themes (use "theme help" for details)');
 		console.log('  help        Show this help message');
 		console.log('');
 		console.log('Options:');
-		console.log('  --headless      Run in headless mode (default)');
-		console.log('  --interactive   Run in interactive mode with prompts');
-		console.log('  --force         Skip confirmations (required for uninstall)');
-		console.log('  --dry-run       Show what would be done without making changes');
-		console.log('  --verbose       Show detailed output');
+		console.log('  --dry-run, -d   Show what would change; change nothing');
+		console.log('  --force, -f     Replace existing files (each is backed up first). For uninstall, answer yes');
+		console.log('  --verbose, -v   Show more output');
 		console.log('');
 		console.log('Examples:');
-		console.log('  dotfiles install --interactive --verbose');
-		console.log('  dotfiles update --force');
-		console.log('  dotfiles uninstall --force');
-		console.log('  dotfiles status');
+		console.log('  dots install --dry-run');
+		console.log('  dots install --force');
+		console.log('  dots status');
+		console.log('  dots uninstall');
 	}
-
 }
 
 export default CLI;

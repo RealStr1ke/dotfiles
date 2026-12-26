@@ -63,12 +63,6 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/RealStr1ke/dotfiles/main
 
 ### Installation Options
 ```bash
-# Interactive mode (guided setup)
-./install.sh --interactive
-
-# Headless mode (automated)
-./install.sh --headless
-
 # Force mode (replaces existing files and wrong links; each one is backed up first)
 ./install.sh --force
 
@@ -89,14 +83,14 @@ This dotfiles collection features a **TypeScript-based management system** acces
 
 ### Core Commands
 ```bash
-# Install/update all dotfiles
-dots install [options]
+# Link all dotfiles (changes nothing if a link would replace a file; use --force for that)
+dots install [--dry-run] [--force]
 
-# Check symlink status  
+# Check symlink status
 dots status
 
-# Update configurations
-dots update
+# Remove the links this repo owns (asks first; --force answers yes)
+dots uninstall [--force]
 ```
 
 The system handles symlink management, conflict resolution, and automated backups through TOML-based configuration.

@@ -114,12 +114,12 @@ function dim(hex: string, percent: number, background: string = '#000000'): stri
 /**
  * Accent variation generator
  */
-function generateAccentVariations(baseColor: string): AccentVariations {
+function generateAccentVariations(baseColor: string, background: string): AccentVariations {
 	return {
 		base: baseColor,
 		light: lighten(baseColor, 15), // 15% lighter for hover states
 		dark: darken(baseColor, 15), // 15% darker for active states
-		dim: dim(baseColor, 40, '#1e1e2e'), // 40% opacity for subtle elements
+		dim: dim(baseColor, 40, background), // 40% opacity for subtle elements, blended into the theme's own background
 	};
 }
 
@@ -285,7 +285,7 @@ export class ThemeEngine {
 
 			// Override the accent with extracted color (or user override)
 			const finalAccent = accentOverride || vibrantColor;
-			const accent = generateAccentVariations(finalAccent);
+			const accent = generateAccentVariations(finalAccent, baseTheme.background.primary);
 
 			// Return base theme with new accent
 			return {
@@ -324,7 +324,7 @@ export class ThemeEngine {
 		const accentResult = resolveAccentColor(theme, accentOverride);
 
 		// Generate accent variations
-		const accent = generateAccentVariations(accentResult.color);
+		const accent = generateAccentVariations(accentResult.color, theme.background.primary);
 
 		return {
 			...theme,

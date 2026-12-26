@@ -5,7 +5,7 @@
 # Install with (PowerShell 7 or Windows PowerShell 5.1):
 #   irm https://raw.githubusercontent.com/RealStr1ke/dotfiles/main/install.ps1 | iex
 # From a clone:
-#   .\install.ps1 [-Headless | -Interactive] [-DryRun] [-Force] [-Detailed]
+#   .\install.ps1 [-DryRun] [-Force] [-Detailed]
 #
 # Environment:
 #   DOTFILES_DIR     where the repo lives (default: ~\.dotfiles)
@@ -14,8 +14,6 @@
 
 [CmdletBinding()]
 param(
-    [switch]$Headless,
-    [switch]$Interactive,
     [switch]$DryRun,
     [switch]$Force,
     [switch]$Detailed
@@ -44,8 +42,6 @@ function Test-DeveloperMode {
 }
 
 # ----- options (checked before anything is touched) -----
-if ($Headless -and $Interactive) { Stop-Install '-Headless and -Interactive are mutually exclusive' }
-$mode = if ($Interactive) { 'interactive' } else { 'headless' }
 
 if ($env:OS -ne 'Windows_NT') { Stop-Install 'this installer is for Windows. Use install.sh on Linux.' }
 
@@ -120,7 +116,7 @@ if ($DryRun) {
 }
 
 # ----- run dots -----
-$dotsArgs = @('install', "--$mode")
+$dotsArgs = @('install')
 if ($DryRun) { $dotsArgs += '--dry-run' }
 if ($Force) { $dotsArgs += '--force' }
 if ($Detailed) { $dotsArgs += '--verbose' }

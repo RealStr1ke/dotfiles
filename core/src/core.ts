@@ -1,897 +1,302 @@
-import * as utils from './utils/utils';
-import { execSync } from 'child_process';
 import * as fs from 'fs';
 import toml from 'toml';
 import path from 'path';
 import os from 'os';
+import * as readline from 'readline/promises';
+import * as utils from './utils/utils';
 
-// Type definitions for configuration structure
-interface SymlinkConfig {
-	source: string;
-	target: string;
+// One config.toml entry that applies to this machine
+export interface Entry {
+	name: string;
+	source: string; // absolute path in the repo
+	target: string; // absolute path where the link goes
 	type?: 'file' | 'folder';
 	platform?: string;
 }
 
-interface ActiveState {
-	version: string;
-	timestamp: number;
-	symlinks: Record<string, SymlinkConfig>;
-}
+const MAX_ENTRIES = 1000;
+const MAX_CONFIG_BYTES = 1024 * 1024;
+
+// Paths a link must never point into
+const LINUX_SYSTEM_DIRS = ['/etc', '/usr', '/bin', '/sbin', '/var', '/sys', '/proc'];
+const WINDOWS_SYSTEM_DIRS = ['c:\\windows', 'c:\\program files', 'c:\\program files (x86)'];
 
 class Dotfiles {
 	private dotfilesPath: string;
-	private config: any;
-	private activeStatePath: string;
-	private logPath: string;
+	private homeDir: string;
+	private entries: Entry[] | null = null;
+	private backupRoot: string;
 
 	constructor() {
 		this.dotfilesPath = utils.getDotfilesDir();
-		this.activeStatePath = path.join(this.dotfilesPath, 'src', 'config.active.toml');
-		this.logPath = path.join(this.dotfilesPath, 'src', 'dotfiles.log');
-		this.setupLogging();
+		this.homeDir = os.homedir();
+		// Only created when something is actually replaced
+		this.backupRoot = path.join(this.dotfilesPath, 'backup', `backup-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
 	}
 
-	// Setup logging system (without session header)
-	private setupLogging() {
-		// Ensure log directory exists
-		const logDir = path.dirname(this.logPath);
-		if (!fs.existsSync(logDir)) {
-			fs.mkdirSync(logDir, { recursive: true });
+	// Reads config.toml, checks every entry, and keeps the ones for this platform.
+	// Throws on a bad config so nothing runs against it.
+	loadConfig(): void {
+		const configPath = path.join(this.dotfilesPath, 'src', 'config.toml');
+		if (!fs.existsSync(configPath)) throw new Error(`config.toml not found at ${configPath}`);
+
+		const content = fs.readFileSync(configPath, 'utf8');
+		if (content.length > MAX_CONFIG_BYTES) throw new Error('config.toml is too large (max 1MB)');
+
+		const parsed = toml.parse(content);
+		const symlinks = parsed.symlinks ?? {};
+		if (typeof symlinks !== 'object' || Array.isArray(symlinks)) throw new Error('config.toml: [symlinks] must be a table');
+
+		const names = Object.keys(symlinks);
+		if (names.length > MAX_ENTRIES) throw new Error(`Too many symlinks defined (max ${MAX_ENTRIES})`);
+
+		const platform = utils.currentPlatform();
+		const kept: Entry[] = [];
+		const skipped: string[] = [];
+
+		for (const name of names) {
+			const item = symlinks[name];
+			if (!item || typeof item !== 'object') throw new Error(`'${name}' must have source and target`);
+			if (typeof item.source !== 'string' || !item.source) throw new Error(`'${name}' is missing a source`);
+			if (typeof item.target !== 'string' || !item.target) throw new Error(`'${name}' is missing a target`);
+			if (item.type !== undefined && !['file', 'folder'].includes(item.type)) throw new Error(`'${name}': type must be 'file' or 'folder'`);
+			if (item.platform !== undefined && !utils.PLATFORMS.includes(item.platform)) {
+				throw new Error(`Invalid platform for '${name}': '${item.platform}' (use ${utils.PLATFORMS.join(', ')})`);
+			}
+
+			// No platform key means every platform
+			if (item.platform !== undefined && item.platform !== platform) {
+				skipped.push(`${name} (${item.platform} only)`);
+				continue;
+			}
+
+			const source = path.isAbsolute(item.source) ? item.source : path.resolve(this.dotfilesPath, item.source);
+			const target = path.isAbsolute(item.target) ? item.target : path.resolve(this.homeDir, item.target.replace(/^~\//, ''));
+
+			// Relative targets must stay inside the home folder
+			if (!path.isAbsolute(item.target) && !this.isInside(target, this.homeDir)) {
+				throw new Error(`'${name}': target resolves outside the home folder (${target})`);
+			}
+			if (this.isSystemPath(target)) throw new Error(`'${name}': target is a system directory (${target})`);
+
+			kept.push({ name, source, target, type: item.type, platform: item.platform });
 		}
+
+		this.entries = kept;
+		utils.log('info', `Platform: ${platform}. ${kept.length} entries apply, ${skipped.length} skipped`);
+		if (skipped.length > 0) utils.log('info', `Skipped for this platform: ${skipped.join(', ')}`);
 	}
 
-	// Initialize session logging when actually starting operations
-	private initializeSession() {
-		// Log session start with header
-		this.log('info', '='.repeat(80));
-		this.log('info', `Dotfiles session started at ${new Date().toISOString()}`);
-		this.log('info', `Working directory: ${this.dotfilesPath}`);
-		this.log('info', '='.repeat(80));
+	private getEntries(): Entry[] {
+		if (!this.entries) throw new Error('Config not loaded. Call loadConfig() first.');
+		return this.entries;
 	}
 
-	// Dual logging to both file and console
-	private log(level: 'info' | 'warn' | 'error', message: string) {
-		const timestamp = new Date().toISOString();
-		const logEntry = `[${timestamp}] ${level.toUpperCase()}: ${message}\n`;
-
-		// Write to file
-		try {
-			fs.appendFileSync(this.logPath, logEntry, 'utf8');
-		} catch (e) {
-			console.error('Failed to write to log file:', e);
-		}
-
-		// Also log to console via utils
-		utils.log(level, message);
+	private isInside(child: string, parent: string): boolean {
+		const rel = path.relative(parent, child);
+		return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 	}
 
-	// Generate hash for version tracking of symlinks configuration
-	private generateConfigHash(config: any): string {
-		const symlinks = config?.symlinks || {};
-		const sortedKeys = Object.keys(symlinks).sort();
-		const hashData = sortedKeys.map(key => {
-			const item = symlinks[key];
-			return `${key}:${item.source}:${item.target}:${item.type || ''}`;
-		}).join('|');
-
-		// Simple hash function for change detection
-		let hash = 0;
-		for (let i = 0; i < hashData.length; i++) {
-			const char = hashData.charCodeAt(i);
-			hash = ((hash << 5) - hash) + char;
-			hash = hash & hash; // Convert to 32-bit integer
+	private isSystemPath(p: string): boolean {
+		if (utils.detectPlatform() === 'windows') {
+			const lower = p.toLowerCase();
+			return WINDOWS_SYSTEM_DIRS.some(dir => lower.startsWith(dir));
 		}
-		return Math.abs(hash).toString(16);
-	}
-
-	// Load previously saved state from active.toml
-	private loadActiveState(): ActiveState | null {
-		try {
-			if (!fs.existsSync(this.activeStatePath)) {
-				this.log('info', 'No previous state found');
-				return null;
-			}
-
-			const stateContent = fs.readFileSync(this.activeStatePath, 'utf8');
-			const state = toml.parse(stateContent);
-			
-			// Extract symlinks section
-			if (state.symlinks) {
-				return {
-					version: state.symlinks.version || 'unknown',
-					timestamp: state.symlinks.timestamp || Date.now(),
-					symlinks: (() => {
-						const symlinks: Record<string, any> = {};
-						Object.entries(state.symlinks).forEach(([key, value]) => {
-							if (typeof value === 'object' && value !== null && key !== 'version' && key !== 'timestamp') {
-								symlinks[key] = value;
-							}
-						});
-						return symlinks;
-					})()
-				};
-			}
-			
-			return null;
-		} catch (error) {
-			this.log('warn', `Failed to load symlink state: ${error}`);
-			return null;
-		}
-	}	// Save current configuration state to active.toml
-	private saveActiveState(config: any) {
-		try {
-			const symlinks = config?.symlinks || {};
-			
-			// Read existing config.active.toml to preserve theme section only
-			const existingData: any = { theme: null };
-			
-			if (fs.existsSync(this.activeStatePath)) {
-				try {
-					const existingContent = fs.readFileSync(this.activeStatePath, 'utf8');
-					const parsed = toml.parse(existingContent);
-					if (parsed.theme) {
-						existingData.theme = parsed.theme;
-					}
-				} catch {
-					// Ignore parsing errors, will regenerate
-				}
-			}
-
-			// Generate new multi-section TOML
-			let content = '# Multi-component active state file\n# Auto-generated by dotfiles system\n\n';
-
-			// Symlinks section
-			const version = this.generateConfigHash(config);
-			const timestamp = Date.now();
-			
-			content += '[symlinks]\n';
-			content += `version = "${version}"\n`;
-			content += `timestamp = ${timestamp}\n\n`;
-
-			Object.entries(symlinks).forEach(([name, item]: [string, any]) => {
-				const safeName = name.replace(/[^\w.-]/g, '_');
-				content += `[symlinks.${safeName}]\n`;
-				content += `source = "${item.source.replace(/"/g, '\\"')}"\n`;
-				content += `target = "${item.target.replace(/"/g, '\\"')}"\n`;
-				if (item.type) {
-					content += `type = "${item.type.replace(/"/g, '\\"')}"\n`;
-				}
-				content += '\n';
-			});
-
-			// Preserve theme section if it exists
-			if (existingData.theme) {
-				content += '[theme]\n';
-				Object.entries(existingData.theme).forEach(([key, value]) => {
-					if (typeof value === 'string') {
-						content += `${key} = "${value.replace(/"/g, '\\"')}"\n`;
-					} else {
-						content += `${key} = ${value}\n`;
-					}
-				});
-				content += '\n';
-			}
-
-			content += `# Last updated: ${new Date().toISOString()}\n`;
-
-			fs.writeFileSync(this.activeStatePath, content, 'utf8');
-			this.log('info', `Saved symlink state (version: ${version})`);
-		} catch (error) {
-			this.log('error', `Failed to save symlink state: ${error}`);
-		}
-	}
-
-	// Compare current config with previously saved state
-	private compareConfigs(current: any, active: ActiveState | null): { needsUpdate: boolean, added: string[], removed: string[], modified: string[] } {
-		const currentSymlinks = current?.symlinks || {};
-		const activeSymlinks = active?.symlinks || {};
-
-		const currentKeys = new Set(Object.keys(currentSymlinks));
-		const activeKeys = new Set(Object.keys(activeSymlinks));
-
-		// Find differences between configurations
-		const added = Array.from(currentKeys).filter(key => !activeKeys.has(key));
-		const removed = Array.from(activeKeys).filter(key => !currentKeys.has(key));
-		const modified = Array.from(currentKeys).filter(key => {
-			if (!activeKeys.has(key)) return false;
-			const curr = currentSymlinks[key];
-			const act = activeSymlinks[key];
-			return curr.source !== act.source || curr.target !== act.target || curr.type !== act.type;
-		});
-
-		const needsUpdate = added.length > 0 || removed.length > 0 || modified.length > 0;
-
-		return { needsUpdate, added, removed, modified };
-	}
-
-	// Load and parse configuration from config.toml
-	loadConfig() {
-		this.log('info', 'Reading configuration...');
-		const configPath = `${this.dotfilesPath}/src/config.toml`;
-
-		if (!fs.existsSync(configPath)) {
-			this.log('error', 'config.toml not found');
-			throw new Error('Configuration file not found');
-		}
-
-		try {
-			const configContent = fs.readFileSync(configPath, 'utf8');
-
-			// Basic validation: Check file size to prevent DoS
-			if (configContent.length > 1024 * 1024) { // 1MB limit
-				throw new Error('Configuration file too large (max 1MB)');
-			}
-
-			this.config = toml.parse(configContent);
-
-			// Validate basic structure
-			if (!this.config || typeof this.config !== 'object') {
-				throw new Error('Invalid configuration: must be an object');
-			}
-
-			// Validate symlinks section if present
-			if (this.config.symlinks) {
-				if (typeof this.config.symlinks !== 'object') {
-					throw new Error('Invalid configuration: symlinks must be an object');
-				}
-
-				// Bro if you get here actually go outside
-				const symlinkCount = Object.keys(this.config.symlinks).length;
-				if (symlinkCount > 1000) {
-					throw new Error('Too many symlinks defined (max 1000). Go outside.');
-				}
-
-				// Keep only the entries for this platform. No platform key means every platform.
-				const platformName = utils.currentPlatform();
-				const kept: Record<string, any> = {};
-				const skipped: string[] = [];
-				for (const [name, item] of Object.entries<any>(this.config.symlinks)) {
-					const wanted = item && typeof item === 'object' ? item.platform : undefined;
-					if (wanted !== undefined && !utils.PLATFORMS.includes(wanted)) {
-						throw new Error(`Invalid platform for '${name}': '${wanted}' (use ${utils.PLATFORMS.join(', ')})`);
-					}
-					if (wanted !== undefined && wanted !== platformName) {
-						skipped.push(`${name} (${wanted} only)`);
-					} else {
-						kept[name] = item;
-					}
-				}
-				this.config.symlinks = kept;
-				this.log('info', `Platform: ${platformName}. ${Object.keys(kept).length} entries apply, ${skipped.length} skipped`);
-				if (skipped.length > 0) {
-					this.log('info', `Skipped for this platform: ${skipped.join(', ')}`);
-				}
-			}
-
-			this.log('info', 'Configuration loaded successfully');
-		} catch (error) {
-			this.log('error', `Failed to parse config.toml: ${error}`);
-			throw error;
-		}
-	}
-
-	// Verify required tools are installed
-	checkRequirements() {
-		this.log('info', 'Checking requirements...');
-
-		if (!utils.isCommandInstalled('git')) {
-			const error = 'Git is not installed. Please install it to continue.';
-			this.log('error', error);
-			throw new Error(error);
-		}
-
-		const hasBun = utils.isCommandInstalled('bun');
-		const hasTsNode = utils.isCommandInstalled('ts-node');
-
-		if (!hasBun && !hasTsNode) {
-			const error = 'Neither Bun nor ts-node are installed. Please install one of them to continue.';
-			this.log('error', error);
-			throw new Error(error);
-		}
-
-		this.log('info', 'All requirements met.');
-	}
-
-	// Main installation process
-	install(headless: boolean, force: boolean = false, dryRun: boolean = false) {
-		this.initializeSession();
-		this.log('info', 'Installing dotfiles...');
-
-		// Load configuration first
-		this.loadConfig();
-		if (!this.config) {
-			this.log('error', 'Configuration loading failed, cannot proceed with installation');
-			return;
-		}
-
-		this.log('info', `Installation mode: ${headless ? 'headless' : 'interactive'}`);
-		if (force) this.log('info', 'Force mode enabled');
-		if (dryRun) this.log('info', 'Dry run mode enabled - no changes will be made');
-
-		if (!headless && !dryRun) {
-			// Interactive mode - show preview first
-			this.log('info', 'Running dry run to preview changes...');
-			this.symlink(true, force); // dry run
-
-			this.log('info', 'Interactive mode not fully implemented - proceeding with installation');
-			this.log('info', 'Proceeding with actual symlink creation...');
-			this.symlink(false, force); // actual run
-
-			this.log('info', 'Skipping submodule update (interactive prompts not implemented)');
-		} else if (dryRun) {
-			// Headless mode or dry run (dry run branch)
-			this.log('info', 'Dry run mode - showing what would be done...');
-			this.symlink(true, force); // dry run only
-		} else {
-			// Headless mode actual execution
-			this.log('info', 'Running dry run for logging purposes...');
-			this.symlink(true, force); // dry run for logging
-
-			this.log('info', 'Proceeding with actual symlink creation...');
-			this.symlink(false, force); // actual run
-
-			// Only update submodules if git is available and we're in a git repo
-			if (utils.isCommandInstalled('git') && fs.existsSync(path.join(this.dotfilesPath, '.git'))) {
-				this.log('info', 'Updating submodules...');
-				try {
-					execSync('git submodule update --init --recursive', {
-						cwd: this.dotfilesPath,
-						stdio: 'inherit',
-						timeout: 120000, // 2 minute timeout
-					});
-					this.log('info', 'Submodules updated successfully');
-				} catch (error: any) {
-					this.log('warn', `Failed to update submodules: ${error.message}`);
-				}
-			} else {
-				this.log('info', 'Skipping submodule update (not in git repository or git not available)');
-			}
-		}
-
-		this.log('info', 'Installation completed');
-	}
-
-	// Main symlink management function
-	symlink(dryRun: boolean, force: boolean = false) {
-		this.log('info', `Starting symlink operation (dryRun: ${dryRun}, force: ${force})`);
-
-		// Validate configuration is loaded
-		if (!this.config) {
-			this.log('error', 'Configuration not loaded. Call loadConfig() first.');
-			return;
-		}
-
-		const symlinks = this.config?.symlinks;
-
-		if (!symlinks || Object.keys(symlinks).length === 0) {
-			this.log('warn', 'No symlinks defined in configuration.');
-			return;
-		}
-
-		// Load state for change tracking and reporting
-		let activeState: ActiveState | null = null;
-		let currentVersion: string = '';
-
-		try {
-			activeState = this.loadActiveState();
-			currentVersion = this.generateConfigHash(this.config);
-		} catch (error) {
-			this.log('error', `Failed to check configuration state: ${error}`);
-			if (!force) {
-				this.log('info', 'Use force=true to proceed despite state checking errors');
-				return;
-			}
-			this.log('info', 'Force flag enabled, proceeding despite state errors');
-		}
-
-		// Report configuration status
-		if (activeState && activeState.version === currentVersion) {
-			this.log('info', 'Configuration unchanged since last run, but performing full verification');
-		} else {
-			this.log('info', 'Configuration changes detected or first run, performing full verification');
-		}
-
-		// Show what changed since last run
-		const comparison = this.compareConfigs(this.config, activeState);
-
-		if (comparison.needsUpdate) {
-			this.log('info', 'Configuration changes detected:');
-			if (comparison.added.length > 0) {
-				this.log('info', `  Added: ${comparison.added.join(', ')}`);
-			}
-			if (comparison.removed.length > 0) {
-				this.log('info', `  Removed: ${comparison.removed.join(', ')}`);
-			}
-			if (comparison.modified.length > 0) {
-				this.log('info', `  Modified: ${comparison.modified.join(', ')}`);
-			}
-		} else if (activeState) {
-			this.log('info', 'No configuration changes detected, but verifying all symlinks are correct');
-		}
-
-		if (force) {
-			this.log('info', 'Force flag enabled, processing all symlinks');
-		}
-
-		// Validate configuration structure
-		for (const [name, config] of Object.entries<any>(symlinks)) {
-			if (!config || typeof config !== 'object') {
-				this.log('error', `Invalid symlink config for '${name}': not an object`);
-				return;
-			}
-			if (!config.source || typeof config.source !== 'string') {
-				this.log('error', `Invalid symlink config for '${name}': missing or invalid source`);
-				return;
-			}
-			if (!config.target || typeof config.target !== 'string') {
-				this.log('error', `Invalid symlink config for '${name}': missing or invalid target`);
-				return;
-			}
-			if (config.type && !['file', 'folder'].includes(config.type)) {
-				this.log('error', `Invalid symlink type for '${name}': must be 'file' or 'folder'`);
-				return;
-			}
-		}
-
-		// Setup backup directory with unique timestamp
-		const time = Date.now();
-		const randomSuffix = Math.random().toString(36).substring(2, 8);
-		const backupRoot = path.join(this.dotfilesPath, 'backup', `backup-${time}-${randomSuffix}`);
-		const homeDir = os.homedir();
-
-		// Validate essential directories exist
-		if (!fs.existsSync(this.dotfilesPath)) {
-			this.log('error', `Dotfiles directory does not exist: ${this.dotfilesPath}`);
-			return;
-		}
-
-		if (!fs.existsSync(homeDir)) {
-			this.log('error', `Home directory does not exist: ${homeDir}`);
-			return;
-		}
-
-		// Without --force, change nothing if any link would replace an existing file or a wrong link
-		if (!force) {
-			const conflicts: string[] = [];
-			for (const [name, item] of Object.entries<any>(symlinks)) {
-				const absSource = path.isAbsolute(item.source) ? item.source : path.resolve(this.dotfilesPath, item.source);
-				const absTarget = path.isAbsolute(item.target) ? item.target : path.resolve(homeDir, item.target.replace(/^~\//, ''));
-				const problem = this.linkProblem(absSource, absTarget);
-				// Missing links and missing sources are fine here. Only things that would be replaced count.
-				if (problem && !problem.startsWith('not linked yet') && !problem.startsWith('source is missing')) {
-					conflicts.push(`${name}: ${problem}`);
-				}
-			}
-			if (conflicts.length > 0) {
-				this.log('error', `Nothing was changed. ${conflicts.length} link(s) would replace existing files:`);
-				for (const conflict of conflicts) this.log('warn', conflict);
-				this.log('error', 'Run again with --force to replace them. Each one is backed up first.');
-				process.exitCode = 1;
-				return;
-			}
-		}
-
-		// Create backup directory (or log intention in dry run)
-		if (!dryRun) {
-			try {
-				if (!fs.existsSync(backupRoot)) {
-					fs.mkdirSync(backupRoot, { recursive: true });
-					this.log('info', `Created backup directory: ${backupRoot}`);
-				}
-			} catch (e: any) {
-				this.log('error', `Failed to create backup directory: ${e?.message || e}`);
-				return;
-			}
-		} else {
-			this.log('info', `Dry run: would create backup directory at: ${backupRoot}`);
-		}
-
-		// Track operation results
-		let processedCount = 0;
-		let errorCount = 0;
-		let skippedCount = 0;
-
-		// Process each symlink configuration
-		for (const [name, { source, target, type }] of Object.entries<any>(symlinks)) {
-			this.log('info', `Processing '${name}' ...`);
-			try {
-				// Validate paths are not empty
-				if (!source || !target) {
-					this.log('error', `Invalid paths for '${name}': source or target is empty`);
-					errorCount++;
-					continue;
-				}
-
-				// Resolve absolute paths
-				const absSource = path.isAbsolute(source) ? source : path.resolve(this.dotfilesPath, source);
-				const absTarget = path.isAbsolute(target) ? target : path.resolve(homeDir, target.replace(/^~\//, ''));
-
-				// Additional path validation
-				if (!absSource || !absTarget) {
-					this.log('error', `Failed to resolve paths for '${name}'`);
-					errorCount++;
-					continue;
-				}
-
-				// Security: Prevent targeting outside home directory
-				if (!path.isAbsolute(target) && !absTarget.startsWith(homeDir)) {
-					this.log('error', `Security: Target for '${name}' resolves outside home directory: ${absTarget}`);
-					errorCount++;
-					continue;
-				}
-
-				// Security: Prevent targeting critical system directories
-				const onWindows = utils.detectPlatform() === 'windows';
-				const dangerousPaths = onWindows
-					? ['c:\\windows', 'c:\\program files', 'c:\\program files (x86)']
-					: ['/etc', '/usr', '/bin', '/sbin', '/var', '/sys', '/proc'];
-				const comparePath = onWindows ? absTarget.toLowerCase() : absTarget;
-				if (dangerousPaths.some(dangerPath => comparePath.startsWith(dangerPath))) {
-					this.log('error', `Security: Target for '${name}' points to system directory: ${absTarget}`);
-					errorCount++;
-					continue;
-				}
-
-				// Check if source exists
-				let sourceExists = false;
-				try {
-					sourceExists = fs.existsSync(absSource);
-				} catch (e: any) {
-					this.log('warn', `Failed to check source existence for '${name}': ${e?.message || e}`);
-				}
-
-				if (!sourceExists) {
-					this.log('error', `Source for '${name}' is missing (${absSource}). Skipping it. Fix the path in config.toml or restore the file.`);
-					errorCount++;
-					continue;
-				}
-
-				// Ensure target parent directory exists
-				const targetParent = path.dirname(absTarget);
-				if (!fs.existsSync(targetParent)) {
-					if (dryRun) {
-						this.log('info', `Dry run: would ensure parent directory exists: ${targetParent}`);
-					} else {
-						try {
-							fs.mkdirSync(targetParent, { recursive: true });
-							this.log('info', `Created parent directory: ${targetParent}`);
-						} catch (e: any) {
-							this.log('error', `Failed to create parent directory for '${name}': ${e?.message || e}`);
-							errorCount++;
-							continue;
-						}
-					}
-				}
-
-				// Check what exists at target location
-				let targetLstat: fs.Stats | null = null;
-				try {
-					targetLstat = fs.lstatSync(absTarget);
-				} catch {
-					targetLstat = null;
-				}
-
-				let alreadyCorrect = false;
-
-				// Handle existing symlinks at target
-				if (targetLstat?.isSymbolicLink()) {
-					try {
-						const linkTarget = fs.readlinkSync(absTarget);
-						const resolvedLink = path.resolve(path.dirname(absTarget), linkTarget);
-
-						// Resolve both current and expected destinations through all symlinks
-						let finalLinkDestination = resolvedLink;
-						let finalSourceDestination = absSource;
-
-						try {
-							if (fs.existsSync(resolvedLink)) {
-								finalLinkDestination = fs.realpathSync(resolvedLink);
-							}
-						} catch {
-							finalLinkDestination = resolvedLink;
-						}
-
-						try {
-							if (sourceExists) {
-								finalSourceDestination = fs.realpathSync(absSource);
-							}
-						} catch {
-							finalSourceDestination = absSource;
-						}
-
-						// Check if symlink points to correct destination
-						if (path.resolve(finalLinkDestination) === path.resolve(finalSourceDestination)) {
-							this.log('info', `Symlink '${name}' already correct: ${absTarget} -> ${linkTarget}`);
-							if (finalLinkDestination !== resolvedLink) {
-								this.log('info', `  (via symlink chain, final destination: ${finalLinkDestination})`);
-							}
-							alreadyCorrect = true;
-							skippedCount++;
-						} else {
-							// Symlink exists but points to wrong location
-							this.log('warn', `Symlink '${name}' mismatch:`);
-							this.log('warn', `  Current: ${absTarget} -> ${linkTarget} (final destination: ${finalLinkDestination})`);
-							this.log('warn', `  Expected: ${absTarget} -> ${finalSourceDestination}`);
-
-							// Backup existing symlink with path validation
-							const relTarget = absTarget.startsWith(homeDir)
-								? path.relative(homeDir, absTarget)
-								: path.basename(absTarget);
-
-							// Security: Prevent path traversal in backup destination
-							const sanitizedRelTarget = relTarget.replace(/\.\./g, '_');
-							const backupDest = path.join(backupRoot, sanitizedRelTarget);
-
-							// Ensure backup destination is within backup directory
-							if (!backupDest.startsWith(backupRoot)) {
-								this.log('error', `Security: Invalid backup destination for '${name}'`);
-								errorCount++;
-								continue;
-							}
-
-							if (dryRun) {
-								this.log('info', `Dry run: would back up mismatched symlink '${name}' from ${absTarget} to ${backupDest}`);
-							} else {
-								try {
-									fs.mkdirSync(path.dirname(backupDest), { recursive: true });
-									fs.renameSync(absTarget, backupDest);
-									this.log('info', `Backed up existing (mismatched) symlink for '${name}' to ${backupDest}`);
-								} catch (e: any) {
-									this.log('error', `Failed to backup mismatched symlink for '${name}': ${e?.message || e}`);
-									errorCount++;
-									continue;
-								}
-							}
-						}
-					} catch (e: any) {
-						this.log('error', `Failed to read existing symlink for '${name}': ${e?.message || e}`);
-						errorCount++;
-						continue;
-					}
-				// Handle existing files/directories at target
-				} else if (targetLstat) {
-					const relTarget = absTarget.startsWith(homeDir)
-						? path.relative(homeDir, absTarget)
-						: path.basename(absTarget);
-
-					// Security: Prevent path traversal in backup destination
-					const sanitizedRelTarget = relTarget.replace(/\.\./g, '_');
-					const backupDest = path.join(backupRoot, sanitizedRelTarget);
-
-					// Ensure backup destination is within backup directory
-					if (!backupDest.startsWith(backupRoot)) {
-						this.log('error', `Security: Invalid backup destination for '${name}'`);
-						errorCount++;
-						continue;
-					}
-
-					if (dryRun) {
-						this.log('info', `Dry run: would back up existing ${targetLstat.isDirectory() ? 'directory' : 'file'} for '${name}' from ${absTarget} to ${backupDest}`);
-					} else {
-						try {
-							fs.mkdirSync(path.dirname(backupDest), { recursive: true });
-							fs.renameSync(absTarget, backupDest);
-							this.log('info', `Backed up existing ${targetLstat.isDirectory() ? 'directory' : 'file'} for '${name}' to ${backupDest}`);
-						} catch (e: any) {
-							this.log('error', `Failed to backup existing item for '${name}': ${e?.message || e}`);
-							errorCount++;
-							continue;
-						}
-					}
-				}
-
-				if (alreadyCorrect) continue;
-
-				// Determine symlink type for creation
-				let symlinkType: fs.symlink.Type | undefined;
-				if (type) {
-					symlinkType = type === 'folder' ? 'dir' : 'file';
-				} else if (sourceExists) {
-					try {
-						const srcStat = fs.lstatSync(absSource);
-						symlinkType = srcStat.isDirectory() ? 'dir' : 'file';
-					} catch {
-						symlinkType = undefined;
-					}
-				}
-
-				// Get final source path for symlink creation
-				let linkSource = absSource;
-				if (sourceExists) {
-					try {
-						linkSource = fs.realpathSync(absSource);
-					} catch { /* use absSource as fallback */ }
-				}
-
-				// Create the symlink (or log intention in dry run)
-				if (dryRun) {
-					this.log('info', `Dry run: would create symlink '${name}': ${absTarget} -> ${linkSource} (type=${symlinkType || 'auto'})`);
-					processedCount++; // Count as processed in dry run
-				} else {
-					try {
-						fs.symlinkSync(linkSource, absTarget, symlinkType);
-						this.log('info', `Created symlink '${name}': ${absTarget} -> ${linkSource}`);
-						processedCount++;
-					} catch (e: any) {
-						this.log('error', `Failed to create symlink '${name}': ${e?.message || e}`);
-						errorCount++;
-					}
-				}
-			} catch (err: any) {
-				this.log('error', `Unhandled error while processing symlink '${name}': ${err?.message || err}`);
-				errorCount++;
-			}
-		}
-
-		// Save state if operation was successful
-		if (!dryRun && errorCount === 0) {
-			try {
-				this.saveActiveState(this.config);
-			} catch (e: any) {
-				this.log('error', `Failed to save active state: ${e?.message || e}`);
-			}
-		}
-
-		// Log operation summary
-		const totalItems = Object.keys(symlinks).length;
-		this.log('info', `Symlink operation summary: ${processedCount} ${dryRun ? 'would be created' : 'created'}, ${skippedCount} already correct, ${errorCount} errors out of ${totalItems} total`);
-		if (errorCount > 0) {
-			process.exitCode = 1;
-		}
-
-		if (dryRun) {
-			this.log('info', 'Dry run complete: no changes were made.');
-		} else {
-			this.log('info', 'Symlink operation completed.');
-		}
-	}
-
-	// Checks every configured link without changing anything. Returns true when all are good.
-	status(): boolean {
-		this.initializeSession();
-		this.log('info', 'Checking dotfiles status...');
-		this.loadConfig();
-
-		const symlinks = (this.config?.symlinks ?? {}) as Record<string, { source: string; target: string }>;
-		const homeDir = os.homedir();
-		const entries = Object.entries(symlinks).sort(([a], [b]) => a.localeCompare(b));
-		const problems: string[] = [];
-
-		for (const [name, item] of entries) {
-			const absSource = path.isAbsolute(item.source) ? item.source : path.resolve(this.dotfilesPath, item.source);
-			const absTarget = path.isAbsolute(item.target) ? item.target : path.resolve(homeDir, item.target.replace(/^~\//, ''));
-			const problem = this.linkProblem(absSource, absTarget);
-			if (problem) problems.push(`${name}: ${problem}`);
-		}
-
-		const ok = entries.length - problems.length;
-		this.log('info', `${ok} of ${entries.length} links are correct`);
-		for (const problem of problems) this.log('warn', problem);
-
-		if (problems.length > 0) {
-			this.log('error', `${problems.length} problem(s). Run 'dots install --dry-run' to see what install would change.`);
-			return false;
-		}
-		this.log('info', 'Status check completed: everything is linked.');
-		return true;
+		return LINUX_SYSTEM_DIRS.some(dir => p.startsWith(dir));
 	}
 
 	// What's wrong with one link, or null when it's correct.
-	private linkProblem(absSource: string, absTarget: string): string | null {
-		if (!fs.existsSync(absSource)) return `source is missing (${absSource})`;
+	private linkProblem(source: string, target: string): string | null {
+		if (!fs.existsSync(source)) return `source is missing (${source})`;
 
 		let stat: fs.Stats;
 		try {
-			stat = fs.lstatSync(absTarget);
+			stat = fs.lstatSync(target);
 		} catch {
-			return `not linked yet (${absTarget})`;
+			return `not linked yet (${target})`;
 		}
-		if (!stat.isSymbolicLink()) return `a real file or folder is in the way (${absTarget})`;
+		if (!stat.isSymbolicLink()) return `a real file or folder is in the way (${target})`;
 
 		let actual: string;
 		try {
-			actual = fs.realpathSync(absTarget);
+			actual = fs.realpathSync(target);
 		} catch {
-			return `broken link (${absTarget})`;
+			return `broken link (${target})`;
 		}
-		const expected = fs.realpathSync(absSource);
+		const expected = fs.realpathSync(source);
 		return actual === expected ? null : `links to ${actual}, expected ${expected}`;
 	}
 
-	// Remove all symlinks and clean up active state
-	uninstall(force: boolean = false) {
-		this.initializeSession();
-		this.log('info', 'Starting dotfiles uninstall...');
+	private backupDestination(target: string): string {
+		const rel = this.isInside(target, this.homeDir) ? path.relative(this.homeDir, target) : path.basename(target);
+		const dest = path.join(this.backupRoot, rel.replace(/\.\./g, '_'));
+		if (!dest.startsWith(this.backupRoot + path.sep)) throw new Error(`Refusing to back up to ${dest}`);
+		return dest;
+	}
 
-		// Load active state to see what symlinks exist
-		const activeState = this.loadActiveState();
+	private createLink(linkSource: string, target: string, type: 'dir' | 'file') {
+		fs.mkdirSync(path.dirname(target), { recursive: true });
+		try {
+			fs.symlinkSync(linkSource, target, type);
+		} catch (e: any) {
+			if (utils.detectPlatform() === 'windows' && e.code === 'EPERM') {
+				throw new Error(`Windows blocked the symlink for ${target}. Turn on Developer Mode (Settings > System > For developers), then run install again.`);
+			}
+			throw e;
+		}
+	}
 
-		if (!activeState) {
-			this.log('warn', 'No active state found - nothing to uninstall');
-			return;
+	// Links every entry. Without force, it changes nothing if any link would replace a real file or a wrong link.
+	install(opts: { force: boolean; dryRun: boolean }): boolean {
+		const entries = this.getEntries();
+		const { force, dryRun } = opts;
+
+		const missing = new Set<string>();
+		const conflicts: string[] = [];
+		for (const entry of entries) {
+			if (!fs.existsSync(entry.source)) {
+				missing.add(entry.name);
+				utils.log('error', `Source for '${entry.name}' is missing (${entry.source}). Skipping it.`);
+				continue;
+			}
+			const problem = this.linkProblem(entry.source, entry.target);
+			if (problem && !problem.startsWith('not linked yet')) conflicts.push(`${entry.name}: ${problem}`);
 		}
 
-		// Safety confirmation unless force flag is used
-		if (!force) {
-			this.log('warn', '⚠️  DANGER: This will remove ALL dotfiles symlinks!');
-			this.log('warn', '⚠️  This action cannot be undone!');
-			this.log('warn', '⚠️  Use --force flag to skip this confirmation');
-
-			// For now, just log and exit since interactive prompts aren't implemented
-			this.log('error', 'Uninstall aborted - use --force flag to proceed without confirmation');
-			return;
+		if (conflicts.length > 0 && !force) {
+			utils.log('error', `Nothing was changed. ${conflicts.length} link(s) would replace existing files:`);
+			for (const conflict of conflicts) utils.log('warn', conflict);
+			utils.log('error', 'Run again with --force to replace them. Each one is backed up first.');
+			process.exitCode = 1;
+			return false;
 		}
 
-		this.log('info', 'Force flag enabled - proceeding with uninstall');
+		let created = 0;
+		let replaced = 0;
+		let correct = 0;
+		let errors = missing.size;
 
-		const symlinks = activeState.symlinks;
-		let removedCount = 0;
-		let errorCount = 0;
-		let notFoundCount = 0;
-
-		// Process each symlink for removal
-		for (const [name, config] of Object.entries(symlinks)) {
-			this.log('info', `Processing removal of '${name}'...`);
-
+		for (const entry of entries) {
+			if (missing.has(entry.name)) continue;
 			try {
-				// Resolve target path
-				const homeDir = os.homedir();
-				const absTarget = path.isAbsolute(config.target)
-					? config.target
-					: path.resolve(homeDir, config.target.replace(/^~\//, ''));
-
-				// Check if target exists
-				let targetLstat: fs.Stats | null = null;
-				try {
-					targetLstat = fs.lstatSync(absTarget);
-				} catch {
-					this.log('info', `Target '${name}' does not exist: ${absTarget}`);
-					notFoundCount++;
+				const problem = this.linkProblem(entry.source, entry.target);
+				if (problem === null) {
+					correct++;
 					continue;
 				}
 
-				// Only remove if it's a symlink (safety check)
-				if (targetLstat.isSymbolicLink()) {
-					try {
-						const linkTarget = fs.readlinkSync(absTarget);
-						this.log('info', `Removing symlink '${name}': ${absTarget} -> ${linkTarget}`);
-						fs.unlinkSync(absTarget);
-						removedCount++;
-					} catch (e: any) {
-						this.log('error', `Failed to remove symlink '${name}': ${e?.message || e}`);
-						errorCount++;
+				const replacing = !problem.startsWith('not linked yet');
+				if (replacing) {
+					const dest = this.backupDestination(entry.target);
+					if (dryRun) {
+						utils.log('info', `Would back up ${entry.target} to ${dest}`);
+					} else {
+						fs.mkdirSync(path.dirname(dest), { recursive: true });
+						fs.renameSync(entry.target, dest);
+						utils.log('info', `Backed up ${entry.target} to ${dest}`);
 					}
-				} else {
-					this.log('warn', `Target '${name}' is not a symlink, skipping: ${absTarget}`);
-					notFoundCount++;
 				}
-			} catch (err: any) {
-				this.log('error', `Unhandled error while removing '${name}': ${err?.message || err}`);
-				errorCount++;
+
+				const linkSource = fs.realpathSync(entry.source);
+				const isDir = entry.type ? entry.type === 'folder' : fs.statSync(linkSource).isDirectory();
+				if (dryRun) {
+					utils.log('info', `Would link ${entry.target} -> ${linkSource}`);
+				} else {
+					this.createLink(linkSource, entry.target, isDir ? 'dir' : 'file');
+					utils.log('success', `Linked ${entry.target} -> ${linkSource}`);
+				}
+				if (replacing) replaced++;
+				else created++;
+			} catch (e: any) {
+				errors++;
+				utils.log('error', `Failed for '${entry.name}': ${e?.message || e}`);
 			}
 		}
 
-		// Remove active state file
-		try {
-			if (fs.existsSync(this.activeStatePath)) {
-				fs.unlinkSync(this.activeStatePath);
-				this.log('info', 'Removed active state file');
+		const verb = dryRun ? 'would be' : 'were';
+		utils.log('info', `Summary: ${created} ${verb} linked, ${replaced} ${verb} replaced, ${correct} already correct, ${errors} error(s), ${entries.length} entries`);
+		if (dryRun) utils.log('info', 'Dry run complete: nothing was changed.');
+		if (errors > 0) process.exitCode = 1;
+		return errors === 0;
+	}
+
+	// Checks every entry without changing anything. Returns true when all are good.
+	status(): boolean {
+		const entries = this.getEntries();
+		const problems: string[] = [];
+		for (const entry of entries) {
+			const problem = this.linkProblem(entry.source, entry.target);
+			if (problem) problems.push(`${entry.name}: ${problem}`);
+		}
+
+		utils.log('info', `${entries.length - problems.length} of ${entries.length} links are correct`);
+		for (const problem of problems) utils.log('warn', problem);
+
+		if (problems.length > 0) {
+			utils.log('error', `${problems.length} problem(s). Run 'dots install --dry-run' to see what install would change.`);
+			return false;
+		}
+		utils.log('info', 'Everything is linked.');
+		return true;
+	}
+
+	// Lists the links this repo owns, then asks before removing them. --force answers yes.
+	async uninstall(opts: { force: boolean; dryRun: boolean }): Promise<boolean> {
+		const entries = this.getEntries();
+		const { force, dryRun } = opts;
+
+		// Only links that point at this repo's source. Anything else is left alone.
+		const owned = entries.filter(entry => {
+			try {
+				return fs.lstatSync(entry.target).isSymbolicLink() && fs.realpathSync(entry.target) === fs.realpathSync(entry.source);
+			} catch {
+				return false;
 			}
-		} catch (e: any) {
-			this.log('error', `Failed to remove active state file: ${e?.message || e}`);
-			errorCount++;
+		});
+
+		if (owned.length === 0) {
+			utils.log('info', 'No dotfiles links found. Nothing to remove.');
+			return true;
 		}
 
-		// Log summary
-		const totalItems = Object.keys(symlinks).length;
-		this.log('info', `Uninstall summary: ${removedCount} symlinks removed, ${notFoundCount} not found, ${errorCount} errors out of ${totalItems} total`);
+		const count = `${owned.length} link${owned.length === 1 ? '' : 's'}`;
+		utils.log('warn', `These ${count} will be removed:`);
+		for (const entry of owned) console.log(`  ${entry.target}`);
 
-		if (errorCount === 0) {
-			this.log('info', 'Dotfiles uninstall completed successfully');
-		} else {
-			this.log('warn', `Dotfiles uninstall completed with ${errorCount} errors`);
+		if (dryRun) {
+			utils.log('info', 'Dry run: nothing was removed.');
+			return true;
 		}
+
+		if (!force) {
+			if (!process.stdin.isTTY) {
+				utils.log('error', 'No terminal to ask on. Run with --force to remove them without asking.');
+				process.exitCode = 1;
+				return false;
+			}
+			const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+			const answer = await rl.question(`Remove ${count}? [y/N] `);
+			rl.close();
+			if (!/^y(es)?$/i.test(answer.trim())) {
+				utils.log('info', 'Cancelled. Nothing was removed.');
+				return true;
+			}
+		}
+
+		let removed = 0;
+		let errors = 0;
+		for (const entry of owned) {
+			try {
+				fs.unlinkSync(entry.target);
+				removed++;
+			} catch (e: any) {
+				errors++;
+				utils.log('error', `Failed to remove ${entry.target}: ${e?.message || e}`);
+			}
+		}
+		utils.log('info', `Removed ${removed} link(s), ${errors} error(s).`);
+		if (errors > 0) process.exitCode = 1;
+		return errors === 0;
 	}
 }
 

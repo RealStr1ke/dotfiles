@@ -4,7 +4,7 @@
 # Install with: bash -c "$(curl -fsSL https://raw.githubusercontent.com/RealStr1ke/dotfiles/main/install.sh)"
 #
 # Usage:
-#   install.sh [--headless | --interactive] [--dry-run] [--force] [--verbose]
+#   install.sh [--dry-run] [--force] [--verbose]
 #   install.sh --help
 #
 # Nothing is forced by default: --force is only passed to `dots` when you ask for it.
@@ -26,8 +26,6 @@ usage() {
 	cat <<'EOF'
 Usage: install.sh [options]
 
-  --headless     install without prompts (default)
-  --interactive  install with prompts
   --dry-run      show what would happen; change nothing
   --force        pass --force to dots
   --verbose      more output
@@ -41,15 +39,12 @@ die() {
 }
 
 # ----- options (checked before anything is touched) -----
-mode="headless"
 dry_run=false
 force=false
 verbose=false
 
 for arg in "$@"; do
 	case "$arg" in
-		--headless)            mode="headless" ;;
-		--interactive|-i)      mode="interactive" ;;
 		--dry-run|-d)          dry_run=true ;;
 		--force|-f)            force=true ;;
 		--verbose|-v)          verbose=true ;;
@@ -112,7 +107,7 @@ else
 fi
 
 # ----- run dots -----
-args=(install "--$mode")
+args=(install)
 [[ "$dry_run" == true ]] && args+=(--dry-run)
 [[ "$force" == true ]] && args+=(--force)
 [[ "$verbose" == true ]] && args+=(--verbose)
