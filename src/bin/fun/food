@@ -1,6 +1,9 @@
 #!/bin/sh
 # food: {ascii/ansi} art food in your terminal
 #
+# Source: https://github.com/xero/dotfiles
+# Author: xero. Licence: CC0 1.0 (public domain), per the upstream LICENSE.
+#
 #    ████                        ██
 #   ░██░                        ░██
 #  ██████  ██████   ██████      ░██
