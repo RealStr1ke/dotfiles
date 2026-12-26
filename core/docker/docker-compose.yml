@@ -4,8 +4,8 @@ services:
   # Arch Linux - Primary test target
   arch-local:
     build:
-      context: .
-      dockerfile: distros/Dockerfile.arch
+      context: ../..
+      dockerfile: core/docker/distros/Dockerfile.arch
       args:
         TEST_MODE: local
     environment:
@@ -18,8 +18,8 @@ services:
     
   arch-remote:
     build:
-      context: .
-      dockerfile: distros/Dockerfile.arch
+      context: ../..
+      dockerfile: core/docker/distros/Dockerfile.arch
       args:
         TEST_MODE: remote
     environment:
@@ -34,8 +34,8 @@ services:
   # Ubuntu - Secondary test target
   ubuntu-local:
     build:
-      context: .
-      dockerfile: distros/Dockerfile.ubuntu
+      context: ../..
+      dockerfile: core/docker/distros/Dockerfile.ubuntu
       args:
         TEST_MODE: local
     environment:
@@ -48,8 +48,8 @@ services:
     
   ubuntu-remote:
     build:
-      context: .
-      dockerfile: distros/Dockerfile.ubuntu
+      context: ../..
+      dockerfile: core/docker/distros/Dockerfile.ubuntu
       args:
         TEST_MODE: remote
     environment:
@@ -64,8 +64,8 @@ services:
   # Interactive development containers
   arch-dev:
     build:
-      context: .
-      dockerfile: distros/Dockerfile.arch
+      context: ../..
+      dockerfile: core/docker/distros/Dockerfile.arch
       args:
         TEST_MODE: local
     environment:
@@ -79,8 +79,8 @@ services:
 
   ubuntu-dev:
     build:
-      context: .
-      dockerfile: distros/Dockerfile.ubuntu
+      context: ../..
+      dockerfile: core/docker/distros/Dockerfile.ubuntu
       args:
         TEST_MODE: local
     environment:

@@ -1,0 +1,7 @@
+# Keep the Docker build context small: no git history, local-only trees, or dependencies
+.git
+**/node_modules
+backup/
+legacy/
+report.md
+src/dotfiles.log
