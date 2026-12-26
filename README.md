@@ -76,6 +76,13 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/RealStr1ke/dotfiles/main
 ./install.sh --dry-run
 ```
 
+### Windows
+Turn on Developer Mode first (Settings > System > For developers), since the links are symlinks. Then in PowerShell:
+```powershell
+irm https://raw.githubusercontent.com/RealStr1ke/dotfiles/main/install.ps1 | iex
+```
+Options: `-DryRun`, `-Force`, `-Detailed`. Windows only links the entries marked for Windows; the rest are Linux-only or shared.
+
 ## 🛠️ Management System
 
 This dotfiles collection features a **TypeScript-based management system** accessible via the `dots` command (works via Fish alias, so it won't work elsewhere... yet):

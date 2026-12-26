@@ -1,0 +1,2 @@
+# Keep text files LF in the repo and in checkouts, so Windows doesn't turn them into CRLF.
+* text=auto eol=lf

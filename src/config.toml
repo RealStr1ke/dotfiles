@@ -2,51 +2,56 @@
 [symlinks]
 
 ### Home
-bash_profile = { source = "src/home/.bash_profile", target = "~/.bash_profile", type = "file" }
-bashrc = { source = "src/home/.bashrc", target = "~/.bashrc", type = "file" }
-curlrc = { source = "src/home/.curlrc", target = "~/.curlrc", type = "file" }
-dir_colors = { source = "src/home/.dir_colors", target = "~/.dir_colors", type = "file" }
+bash_profile = { source = "src/home/.bash_profile", target = "~/.bash_profile", type = "file", platform = "linux" }
+bashrc = { source = "src/home/.bashrc", target = "~/.bashrc", type = "file", platform = "linux" }
+curlrc = { source = "src/home/.curlrc", target = "~/.curlrc", type = "file", platform = "linux" }
+dir_colors = { source = "src/home/.dir_colors", target = "~/.dir_colors", type = "file", platform = "linux" }
 gitconfig = { source = "src/home/.gitconfig", target = "~/.gitconfig", type = "file" }
 gitignore = { source = "src/home/.gitignore", target = "~/.gitignore", type = "file" }
-hushlogin = { source = "src/home/.hushlogin", target = "~/.hushlogin", type = "file" }
-inputrc = { source = "src/home/.inputrc", target = "~/.inputrc", type = "file" }
+hushlogin = { source = "src/home/.hushlogin", target = "~/.hushlogin", type = "file", platform = "linux" }
+inputrc = { source = "src/home/.inputrc", target = "~/.inputrc", type = "file", platform = "linux" }
 prettierrc_js = { source = "src/home/.prettierrc.js", target = "~/.prettierrc.js", type = "file" }
-wgetrc = { source = "src/home/.wgetrc", target = "~/.wgetrc", type = "file" }
+wgetrc = { source = "src/home/.wgetrc", target = "~/.wgetrc", type = "file", platform = "linux" }
 eslint_config_mjs = { source = "src/home/eslint.config.mjs", target = "~/eslint.config.mjs", type = "file" }
 
 ### Config
-ags = { source = "src/config/ags", target = "~/.config/ags", type = "folder" }
-atuin = { source = "src/config/atuin", target = "~/.config/atuin", type = "folder" }
-bat = { source = "src/config/bat", target = "~/.config/bat", type = "folder" }
-btop = { source = "src/config/btop", target = "~/.config/btop", type = "folder" }
-cava = { source = "src/config/cava", target = "~/.config/cava", type = "folder" }
-fish = { source = "src/config/fish", target = "~/.config/fish", type = "folder" }
-flameshot = { source = "src/config/flameshot", target = "~/.config/flameshot", type = "folder" }
-fontconfig = { source = "src/config/fontconfig", target = "~/.config/fontconfig", type = "folder" }
-gh = { source = "src/config/gh", target = "~/.config/gh", type = "folder" }
-glow = { source = "src/config/glow", target = "~/.config/glow", type = "folder" }
-gtklock = { source = "src/config/gtklock", target = "~/.config/gtklock", type = "folder" }
-hypr = { source = "src/config/hypr", target = "~/.config/hypr", type = "folder" }
-kitty = { source = "src/config/kitty", target = "~/.config/kitty", type = "folder" }
-neofetch = { source = "src/config/neofetch", target = "~/.config/neofetch", type = "folder" }
-niri = { source = "src/config/niri", target = "~/.config/niri", type = "folder" }
-nvim = { source = "src/config/nvim", target = "~/.config/nvim", type = "folder" }
-nwg-displays = { source = "src/config/nwg-displays", target = "~/.config/nwg-displays", type = "folder" }
-nwg-look = { source = "src/config/nwg-look", target = "~/.config/nwg-look", type = "folder" }
-paru = { source = "src/config/paru", target = "~/.config/paru", type = "folder" }
-qt5ct = { source = "src/config/qt5ct", target = "~/.config/qt5ct", type = "folder" }
-qt6ct = { source = "src/config/qt6ct", target = "~/.config/qt6ct", type = "folder" }
-quickshell = { source = "src/config/quickshell", target = "~/.config/quickshell", type = "folder"}
-spotifyd = { source = "src/config/spotifyd", target = "~/.config/spotifyd", type = "folder" }
-swaync = { source = "src/config/swaync", target = "~/.config/swaync", type = "folder" }
-vicinae = { source = "src/config/vicinae", target = "~/.config/vicinae", type = "folder" }
-wava = { source = "src/config/wava", target = "~/.config/wava", type = "folder" }
-waypaper = { source = "src/config/waypaper", target = "~/.config/waypaper", type = "folder" }
+ags = { source = "src/config/ags", target = "~/.config/ags", type = "folder", platform = "linux" }
+atuin = { source = "src/config/atuin", target = "~/.config/atuin", type = "folder", platform = "linux" }
+bat = { source = "src/config/bat", target = "~/.config/bat", type = "folder", platform = "linux" }
+btop = { source = "src/config/btop", target = "~/.config/btop", type = "folder", platform = "linux" }
+cava = { source = "src/config/cava", target = "~/.config/cava", type = "folder", platform = "linux" }
+fish = { source = "src/config/fish", target = "~/.config/fish", type = "folder", platform = "linux" }
+flameshot = { source = "src/config/flameshot", target = "~/.config/flameshot", type = "folder", platform = "linux" }
+fontconfig = { source = "src/config/fontconfig", target = "~/.config/fontconfig", type = "folder", platform = "linux" }
+gh = { source = "src/config/gh", target = "~/.config/gh", type = "folder", platform = "linux" }
+glow = { source = "src/config/glow", target = "~/.config/glow", type = "folder", platform = "linux" }
+gtklock = { source = "src/config/gtklock", target = "~/.config/gtklock", type = "folder", platform = "linux" }
+hypr = { source = "src/config/hypr", target = "~/.config/hypr", type = "folder", platform = "linux" }
+kitty = { source = "src/config/kitty", target = "~/.config/kitty", type = "folder", platform = "linux" }
+neofetch = { source = "src/config/neofetch", target = "~/.config/neofetch", type = "folder", platform = "linux" }
+niri = { source = "src/config/niri", target = "~/.config/niri", type = "folder", platform = "linux" }
+nvim = { source = "src/config/nvim", target = "~/.config/nvim", type = "folder", platform = "linux" }
+nwg-displays = { source = "src/config/nwg-displays", target = "~/.config/nwg-displays", type = "folder", platform = "linux" }
+nwg-look = { source = "src/config/nwg-look", target = "~/.config/nwg-look", type = "folder", platform = "linux" }
+paru = { source = "src/config/paru", target = "~/.config/paru", type = "folder", platform = "linux" }
+qt5ct = { source = "src/config/qt5ct", target = "~/.config/qt5ct", type = "folder", platform = "linux" }
+qt6ct = { source = "src/config/qt6ct", target = "~/.config/qt6ct", type = "folder", platform = "linux" }
+quickshell = { source = "src/config/quickshell", target = "~/.config/quickshell", type = "folder", platform = "linux" }
+spotifyd = { source = "src/config/spotifyd", target = "~/.config/spotifyd", type = "folder", platform = "linux" }
+swaync = { source = "src/config/swaync", target = "~/.config/swaync", type = "folder", platform = "linux" }
+vicinae = { source = "src/config/vicinae", target = "~/.config/vicinae", type = "folder", platform = "linux" }
+wava = { source = "src/config/wava", target = "~/.config/wava", type = "folder", platform = "linux" }
+waypaper = { source = "src/config/waypaper", target = "~/.config/waypaper", type = "folder", platform = "linux" }
 wezterm = { source = "src/config/wezterm", target = "~/.config/wezterm", type = "folder" }
-wlogout = { source = "src/config/wlogout", target = "~/.config/wlogout", type = "folder" }
+wlogout = { source = "src/config/wlogout", target = "~/.config/wlogout", type = "folder", platform = "linux" }
 zellij = { source = "src/config/zellij", target = "~/.config/zellij", type = "folder" }
-code-flags_conf = { source = "src/config/code-flags.conf", target = "~/.config/code-flags.conf", type = "file" }
+code-flags_conf = { source = "src/config/code-flags.conf", target = "~/.config/code-flags.conf", type = "file", platform = "linux" }
 starship_toml = { source = "src/config/starship.toml", target = "~/.config/starship.toml", type = "file" }
+
+### Windows (only linked on Windows)
+pwsh_profile = { source = "src/platform/windows/powershell/profile.ps1", target = "~/Documents/PowerShell/Microsoft.PowerShell_profile.ps1", type = "file", platform = "windows" }
+winps_profile = { source = "src/platform/windows/powershell/profile.ps1", target = "~/Documents/WindowsPowerShell/Microsoft.PowerShell_profile.ps1", type = "file", platform = "windows" }
+gh_windows = { source = "src/config/gh", target = "~/AppData/Roaming/GitHub CLI", type = "folder", platform = "windows" }
 
 ### Local
 # Nothing atm...

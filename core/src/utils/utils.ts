@@ -19,39 +19,20 @@ export function detectPlatform(): Platform {
 	}
 }
 
-// Gitpod Detection
-export function isGitpod(): boolean {
-	try {
-		// Check for Gitpod-specific file and environment variable
-		return fs.existsSync('/ide/bin/gitpod-code') && process.env.GITPOD_REPO_ROOT !== undefined;
-	} catch {
-		return false;
-	}
-}
+// Platforms a config entry can be limited to (see the `platform` key in config.toml)
+export const PLATFORMS = ['linux', 'windows', 'macos'];
 
-// WSL Detection
-export function isWSL(): boolean {
-	try {
-		// Only check on Windows/Linux platforms
-		const currentPlatform = detectPlatform();
-		if (currentPlatform !== 'linux' && currentPlatform !== 'windows') return false;
-
-		// Check for WSL environment variables first (faster)
-		if (process.env.WSL_DISTRO_NAME || process.env.WSLENV) return true;
-
-		// Fallback to uname check (Linux only)
-		if (currentPlatform === 'linux') {
-			const release = execSync('uname -r', {
-				encoding: 'utf8',
-				timeout: 5000,
-			});
-			return release.toLowerCase().includes('microsoft');
+// The platform used to pick config entries. DOTS_PLATFORM overrides it, so the
+// Windows entries can be dry-run on Linux. OS-specific code still uses the real OS.
+export function currentPlatform(): string {
+	const override = process.env.DOTS_PLATFORM;
+	if (override) {
+		if (!PLATFORMS.includes(override)) {
+			throw new Error(`DOTS_PLATFORM must be one of: ${PLATFORMS.join(', ')}`);
 		}
-
-		return false;
-	} catch {
-		return false;
+		return override;
 	}
+	return detectPlatform();
 }
 
 // Logging
@@ -169,9 +150,8 @@ export async function createSymlink(source: string, target: string): Promise<voi
 	await safeRemove(target);
 
 	try {
-		// Windows requires different handling for symlinks
-		const currentPlatform = detectPlatform();
-		if (currentPlatform === 'windows') {
+		// Windows needs to know whether the link points at a folder or a file
+		if (detectPlatform() === 'windows') {
 			const isDir = await isDirectory(source);
 			await fsPromises.symlink(source, target, isDir ? 'dir' : 'file');
 		} else {
@@ -179,21 +159,10 @@ export async function createSymlink(source: string, target: string): Promise<voi
 		}
 		log('success', `Created symlink: ${target} -> ${source}`);
 	} catch (error: any) {
-		const currentPlatform = detectPlatform();
-		if (currentPlatform === 'windows' && error.code === 'EPERM') {
-			log('warn', 'Symlink creation failed (requires admin privileges on Windows), copying instead...');
-			try {
-				if (await isDirectory(source)) {
-					await fsPromises.cp(source, target, { recursive: true });
-				} else {
-					await copyFile(source, target);
-				}
-			} catch (copyError: any) {
-				throw new Error(`Failed to create symlink or copy: ${copyError.message}`);
-			}
-		} else {
-			throw new Error(`Failed to create symlink: ${error.message}`);
+		if (detectPlatform() === 'windows' && error.code === 'EPERM') {
+			throw new Error(`Windows blocked the symlink for ${target}. Turn on Developer Mode (Settings > System > For developers), then run install again.`);
 		}
+		throw new Error(`Failed to create symlink: ${error.message}`);
 	}
 }
 
@@ -329,7 +298,6 @@ export function getEnv(key: string, defaultValue: string = ''): string {
 }
 
 export function getDotfilesDir(): string {
-	const currentPlatform = detectPlatform();
 	const envDir = getEnv('DOTFILES_DIR');
 
 	// If environment variable is set, validate it's safe
@@ -343,42 +311,11 @@ export function getDotfilesDir(): string {
 		}
 	}
 
-	// Use platform-specific default paths
-	if (currentPlatform === 'windows') {
-		return join(homedir(), 'dotfiles');
-	} else {
-		return join(homedir(), '.dotfiles');
-	}
-}
-
-export function getConfigDir(): string {
-	const currentPlatform = detectPlatform();
-
-	switch (currentPlatform) {
-		case 'windows':
-			return getEnv('APPDATA', join(homedir(), 'AppData', 'Roaming'));
-		case 'macos':
-			return getEnv('XDG_CONFIG_HOME', join(homedir(), 'Library', 'Application Support'));
-		default: // linux
-			return getEnv('XDG_CONFIG_HOME', join(homedir(), '.config'));
-	}
+	return join(homedir(), '.dotfiles');
 }
 
 export function isCommandInstalled(command: string): boolean {
 	return isExecutable(command);
-}
-
-// Add platform helper functions
-export function isWindows(): boolean {
-	return detectPlatform() === 'windows';
-}
-
-export function isMacOS(): boolean {
-	return detectPlatform() === 'macos';
-}
-
-export function isLinux(): boolean {
-	return detectPlatform() === 'linux';
 }
 
 // Add missing utility functions

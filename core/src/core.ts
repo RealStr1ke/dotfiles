@@ -10,6 +10,7 @@ interface SymlinkConfig {
 	source: string;
 	target: string;
 	type?: 'file' | 'folder';
+	platform?: string;
 }
 
 interface ActiveState {
@@ -240,6 +241,27 @@ class Dotfiles {
 				if (symlinkCount > 1000) {
 					throw new Error('Too many symlinks defined (max 1000). Go outside.');
 				}
+
+				// Keep only the entries for this platform. No platform key means every platform.
+				const platformName = utils.currentPlatform();
+				const kept: Record<string, any> = {};
+				const skipped: string[] = [];
+				for (const [name, item] of Object.entries<any>(this.config.symlinks)) {
+					const wanted = item && typeof item === 'object' ? item.platform : undefined;
+					if (wanted !== undefined && !utils.PLATFORMS.includes(wanted)) {
+						throw new Error(`Invalid platform for '${name}': '${wanted}' (use ${utils.PLATFORMS.join(', ')})`);
+					}
+					if (wanted !== undefined && wanted !== platformName) {
+						skipped.push(`${name} (${wanted} only)`);
+					} else {
+						kept[name] = item;
+					}
+				}
+				this.config.symlinks = kept;
+				this.log('info', `Platform: ${platformName}. ${Object.keys(kept).length} entries apply, ${skipped.length} skipped`);
+				if (skipped.length > 0) {
+					this.log('info', `Skipped for this platform: ${skipped.join(', ')}`);
+				}
 			}
 
 			this.log('info', 'Configuration loaded successfully');
@@ -281,11 +303,6 @@ class Dotfiles {
 		if (!this.config) {
 			this.log('error', 'Configuration loading failed, cannot proceed with installation');
 			return;
-		}
-
-		if (utils.isGitpod()) {
-			headless = true;
-			this.log('info', 'Gitpod environment detected, enabling headless mode');
 		}
 
 		this.log('info', `Installation mode: ${headless ? 'headless' : 'interactive'}`);
@@ -484,8 +501,12 @@ class Dotfiles {
 				}
 
 				// Security: Prevent targeting critical system directories
-				const dangerousPaths = ['/etc', '/usr', '/bin', '/sbin', '/var', '/sys', '/proc'];
-				if (dangerousPaths.some(dangerPath => absTarget.startsWith(dangerPath))) {
+				const onWindows = utils.detectPlatform() === 'windows';
+				const dangerousPaths = onWindows
+					? ['c:\\windows', 'c:\\program files', 'c:\\program files (x86)']
+					: ['/etc', '/usr', '/bin', '/sbin', '/var', '/sys', '/proc'];
+				const comparePath = onWindows ? absTarget.toLowerCase() : absTarget;
+				if (dangerousPaths.some(dangerPath => comparePath.startsWith(dangerPath))) {
 					this.log('error', `Security: Target for '${name}' points to system directory: ${absTarget}`);
 					errorCount++;
 					continue;
