@@ -67,6 +67,7 @@ if [[ -d "$DOTFILES_DIR/.git" ]]; then
 	else
 		echo "Updating $DOTFILES_DIR..."
 		git -C "$DOTFILES_DIR" pull --ff-only
+		git -C "$DOTFILES_DIR" submodule update --init --recursive
 	fi
 elif [[ -e "$DOTFILES_DIR" ]]; then
 	die "$DOTFILES_DIR exists but isn't a git repo. Move it aside, or set DOTFILES_DIR."
@@ -78,6 +79,7 @@ else
 	fi
 	echo "Cloning $REPO_URL to $DOTFILES_DIR..."
 	git clone --branch "$DOTFILES_BRANCH" "$REPO_URL" "$DOTFILES_DIR"
+	git -C "$DOTFILES_DIR" submodule update --init --recursive
 fi
 
 CORE_DIR="$DOTFILES_DIR/core"
