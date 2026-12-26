@@ -1,4 +1,5 @@
 // Import AGS + modules + other imports
+import GLib from 'gi://GLib';
 import Gdk from 'gi://Gdk?version=3.0';
 import { App, Utils, Service } from './modules/utils/imports.js';
 import AppLauncher from './modules/applauncher/applauncher.js';
@@ -10,13 +11,22 @@ import SCSS from './modules/utils/scss.js';
 SCSS(); // Compile SCSS
 killOtherNotifDaemons(); // Kill other notification daemons
 
-// SCSS Watcher
+// SCSS Watcher. One save fires several events, so wait until they stop for
+// 250 ms before recompiling.
+let scssTimer = 0;
 Utils.subprocess([
 	'inotifywait',
 	'--recursive',
 	'--event', 'create,modify,move,delete',
 	'-m', App.configDir + '/assets/styles',
-], () => SCSS());
+], () => {
+	if (scssTimer) GLib.source_remove(scssTimer);
+	scssTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+		scssTimer = 0;
+		SCSS();
+		return GLib.SOURCE_REMOVE;
+	});
+});
 
 const hyprland = await Service.import('hyprland');
 

@@ -5,7 +5,7 @@
 spotifyd &
 
 # Battery Daemon
-~/.config/hypr/scripts/tools/batteryd.mjs &
+~/.config/hypr/scripts/tools/batteryd.ts &
 
 # Music Player Daemon (MPD)
 # mpd --stdout --verbose &
