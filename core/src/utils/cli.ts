@@ -384,6 +384,9 @@ class CLI {
 				case '-v':
 					this.options.verbose = true;
 					break;
+				case '--headless':
+					// Install is always headless now. Accepted so existing scripts keep working.
+					break;
 				default:
 					console.error(`Unknown option: ${flag}`);
 					console.error('Run "dots help" to see the options.');
