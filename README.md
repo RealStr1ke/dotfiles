@@ -83,8 +83,9 @@ This dotfiles collection features a **TypeScript-based management system** acces
 
 ### Core Commands
 ```bash
-# Link all dotfiles (changes nothing if a link would replace a file; use --force for that)
-dots install [--dry-run] [--force]
+# Show what would change, ask y/n, then link (changes nothing if a link would replace a file; use --force for that)
+# --yes skips the question (--headless does the same and skips the preview too)
+dots install [--dry-run] [--force] [--yes]
 
 # Check symlink status
 dots status
