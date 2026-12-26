@@ -189,7 +189,6 @@ alias notes="nvim ~/notes.md"
 
 
 # Dotfiles CLI
-alias dots="bun run ~/.dotfiles/core/main.ts"
 
 # Dotfile shortcuts
 # alias dots-alias="nano ~/.dotfiles/shell/global/.aliases"

@@ -1,3 +1,5 @@
+# Dotfile binaries (dots, ...)
+export PATH="$HOME/.dotfiles/src/bin/main:$PATH"
 # Lines configured by zsh-newuser-install
 HISTFILE=~/.zsh_history
 HISTSIZE=32768

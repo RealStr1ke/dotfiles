@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+# Runs the dots CLI from the repo, from any directory. Bash, Fish, and Zsh all get it from src/bin/main on PATH.
+DOTFILES_DIR="${DOTFILES_DIR:-$HOME/.dotfiles}"
+exec bun "$DOTFILES_DIR/core/main.ts" "$@"
