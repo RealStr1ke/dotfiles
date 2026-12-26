@@ -71,10 +71,9 @@ RUN echo '# Dotfiles Environment Setup' >> /home/testuser/.config/fish/config.fi
     echo 'starship init fish | source' >> /home/testuser/.config/fish/config.fish && \
     echo '' >> /home/testuser/.config/fish/config.fish && \
     echo '# Dotfiles shortcuts' >> /home/testuser/.config/fish/config.fish && \
-    echo 'alias dots-install="cd ~/.dotfiles/core && bun run src/utils/cli.ts install"' >> /home/testuser/.config/fish/config.fish && \
-    echo 'alias dots-status="cd ~/.dotfiles/core && bun run src/utils/cli.ts status"' >> /home/testuser/.config/fish/config.fish && \
-    echo 'alias dots-uninstall="cd ~/.dotfiles/core && bun run src/utils/cli.ts uninstall"' >> /home/testuser/.config/fish/config.fish && \
-    echo 'alias dots-update="cd ~/.dotfiles/core && bun run src/utils/cli.ts update"' >> /home/testuser/.config/fish/config.fish && \
+    echo 'alias dots-install="cd ~/.dotfiles/core && bun run main.ts install"' >> /home/testuser/.config/fish/config.fish && \
+    echo 'alias dots-status="cd ~/.dotfiles/core && bun run main.ts status"' >> /home/testuser/.config/fish/config.fish && \
+    echo 'alias dots-uninstall="cd ~/.dotfiles/core && bun run main.ts uninstall"' >> /home/testuser/.config/fish/config.fish && \
     echo 'alias dots-core="cd ~/.dotfiles/core"' >> /home/testuser/.config/fish/config.fish && \
     echo '' >> /home/testuser/.config/fish/config.fish
 
@@ -87,10 +86,9 @@ RUN echo '# Dotfiles Environment Setup' >> /home/testuser/.bashrc && \
     echo 'eval "$(starship init bash)"' >> /home/testuser/.bashrc && \
     echo '' >> /home/testuser/.bashrc && \
     echo '# Dotfiles shortcuts' >> /home/testuser/.bashrc && \
-    echo 'alias dots-install="cd ~/.dotfiles/core && bun run src/utils/cli.ts install"' >> /home/testuser/.bashrc && \
-    echo 'alias dots-status="cd ~/.dotfiles/core && bun run src/utils/cli.ts status"' >> /home/testuser/.bashrc && \
-    echo 'alias dots-uninstall="cd ~/.dotfiles/core && bun run src/utils/cli.ts uninstall"' >> /home/testuser/.bashrc && \
-    echo 'alias dots-update="cd ~/.dotfiles/core && bun run src/utils/cli.ts update"' >> /home/testuser/.bashrc && \
+    echo 'alias dots-install="cd ~/.dotfiles/core && bun run main.ts install"' >> /home/testuser/.bashrc && \
+    echo 'alias dots-status="cd ~/.dotfiles/core && bun run main.ts status"' >> /home/testuser/.bashrc && \
+    echo 'alias dots-uninstall="cd ~/.dotfiles/core && bun run main.ts uninstall"' >> /home/testuser/.bashrc && \
     echo 'alias dots-core="cd ~/.dotfiles/core"' >> /home/testuser/.bashrc && \
     echo '' >> /home/testuser/.bashrc
 
@@ -101,7 +99,7 @@ RUN echo '#!/bin/bash' > /home/testuser/install-remote-dotfiles.sh && \
     echo 'rm -rf ~/.dotfiles' >> /home/testuser/install-remote-dotfiles.sh && \
     echo 'git clone ${REPO_URL:-https://github.com/RealStr1ke/dotfiles.git} ~/.dotfiles' >> /home/testuser/install-remote-dotfiles.sh && \
     echo 'cd ~/.dotfiles/core && bun install' >> /home/testuser/install-remote-dotfiles.sh && \
-    echo 'bun run src/utils/cli.ts install "$@"' >> /home/testuser/install-remote-dotfiles.sh && \
+    echo 'bun run main.ts install "$@"' >> /home/testuser/install-remote-dotfiles.sh && \
     chmod +x /home/testuser/install-remote-dotfiles.sh
 
 # Welcome message
@@ -111,7 +109,6 @@ RUN echo '' >> /home/testuser/.config/fish/config.fish && \
     echo 'echo "  dots-install [--force] [--dry-run] - Install dotfiles"' >> /home/testuser/.config/fish/config.fish && \
     echo 'echo "  dots-status                        - Check status"' >> /home/testuser/.config/fish/config.fish && \
     echo 'echo "  dots-uninstall                     - Uninstall dotfiles"' >> /home/testuser/.config/fish/config.fish && \
-    echo 'echo "  dots-update                        - Update dotfiles"' >> /home/testuser/.config/fish/config.fish && \
     echo 'echo "  dots-core                          - Go to core directory"' >> /home/testuser/.config/fish/config.fish && \
     echo 'if test "$TEST_MODE" = "remote"' >> /home/testuser/.config/fish/config.fish && \
     echo '  echo "  ./install-remote-dotfiles.sh       - Install from GitHub"' >> /home/testuser/.config/fish/config.fish && \
@@ -125,7 +122,6 @@ RUN echo '' >> /home/testuser/.bashrc && \
     echo 'echo "  dots-install [--force] [--dry-run] - Install dotfiles"' >> /home/testuser/.bashrc && \
     echo 'echo "  dots-status                        - Check status"' >> /home/testuser/.bashrc && \
     echo 'echo "  dots-uninstall                     - Uninstall dotfiles"' >> /home/testuser/.bashrc && \
-    echo 'echo "  dots-update                        - Update dotfiles"' >> /home/testuser/.bashrc && \
     echo 'echo "  dots-core                          - Go to core directory"' >> /home/testuser/.bashrc && \
     echo 'if [ "$TEST_MODE" = "remote" ]; then' >> /home/testuser/.bashrc && \
     echo '  echo "  ./install-remote-dotfiles.sh       - Install from GitHub"' >> /home/testuser/.bashrc && \

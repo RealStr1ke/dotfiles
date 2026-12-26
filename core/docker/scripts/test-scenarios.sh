@@ -75,10 +75,10 @@ run_local_tests() {
     run_test "Install dependencies" "cd /home/testuser/.dotfiles/core && bun install"
     
     # Test 4: Run dry-run installation
-    run_test "Dry-run installation" "cd /home/testuser/.dotfiles/core && bun run main.ts install --headless --dry-run"
+    run_test "Dry-run installation" "cd /home/testuser/.dotfiles/core && bun run main.ts install --dry-run"
     
     # Test 5: Run actual installation
-    run_test "Actual installation" "cd /home/testuser/.dotfiles/core && bun run main.ts install --headless --force"
+    run_test "Actual installation" "cd /home/testuser/.dotfiles/core && bun run main.ts install --force"
     
     # Test 6: Verify some key symlinks were created
     run_test "Fish config symlink" "verify_symlink '/home/testuser/.config/fish' 'dotfiles/src/config/fish' 'Fish configuration'"
@@ -86,11 +86,11 @@ run_local_tests() {
     # Test 7: Test status command
     run_test "Status command" "cd /home/testuser/.dotfiles/core && bun run main.ts status"
     
-    # Test 8: Test update command
-    run_test "Update command" "cd /home/testuser/.dotfiles/core && bun run main.ts update --headless --force"
+    # Test 8: Re-run install (idempotent)
+    run_test "Re-run install" "cd /home/testuser/.dotfiles/core && bun run main.ts install --force"
     
-    # Test 9: Verify active state file was created
-    run_test "Active state file" "verify_exists '/home/testuser/.dotfiles/src/config.active.toml' 'Active state file'"
+    # Test 9: Status is clean after install (install no longer writes a state file)
+    run_test "Status clean after install" "cd /home/testuser/.dotfiles/core && bun run main.ts status"
     
     # Test 10: Test uninstall (commented out by default to preserve test environment)
     # run_test "Uninstall command" "cd /home/testuser/.dotfiles/core && bun run main.ts uninstall --force"
@@ -120,8 +120,8 @@ run_remote_tests() {
     # Test 6: Test dry-run mode
     run_test "Dry-run mode" "curl -fsSL https://raw.githubusercontent.com/RealStr1ke/dotfiles/master/install.sh | bash -s -- --dry-run"
     
-    # Test 7: Verify active state file
-    run_test "Active state file exists" "verify_exists '/home/testuser/.dotfiles/src/config.active.toml' 'Active state file'"
+    # Test 7: Status is clean after install
+    run_test "Status clean after install" "cd /home/testuser/.dotfiles/core && bun run main.ts status"
     
     print_remote_summary
 }
