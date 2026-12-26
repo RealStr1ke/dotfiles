@@ -1,4 +1,5 @@
 import Dotfiles from '../core';
+import * as utils from './utils';
 
 interface CliOptions {
 	headless: boolean;
@@ -31,7 +32,7 @@ class CLI {
 		}
 	}
 
-	public run(args: string[]) {
+	public async run(args: string[]) {
 		const command = args[0];
 
 		if (!command) {
@@ -41,7 +42,7 @@ class CLI {
 
 		// For theme command, handle arguments differently
 		if (command === 'theme') {
-			this.handleThemeCommand(args);
+			await this.handleThemeCommand(args);
 			return;
 		}
 
@@ -237,9 +238,13 @@ class CLI {
 			}
 
 			// Save current theme state with comprehensive info
-			await this.saveThemeState(themeName, options.accent || theme.resolved_accent, options.themeMode, theme);
+			await this.saveThemeState(theme.fell_back_to ?? themeName, options.accent || theme.resolved_accent, options.themeMode, theme);
 
-			console.log('✅ Theme applied successfully!');
+			if (theme.fell_back_to) {
+				console.log(`⚠️  Colour extraction from the wallpaper failed, so ${theme.fell_back_to} was applied instead.`);
+			} else {
+				console.log('✅ Theme applied successfully!');
+			}
 			console.log(`Applied to: ${applications.join(', ')}`);
 
 			if (options.accent) {
@@ -289,7 +294,7 @@ class CLI {
 			const path = await import('path');
 			const toml = await import('toml');
 
-			const configPath = path.join(process.env.HOME || '~', '.dotfiles/src/config.active.toml');
+			const configPath = path.join(utils.getDotfilesDir(), 'src/config.active.toml');
 
 			// Read existing config to preserve other sections
 			let existingData: any = {};

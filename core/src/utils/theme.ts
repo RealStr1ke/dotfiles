@@ -7,6 +7,7 @@
 
 import { promises as fs } from 'fs';
 import { join, dirname } from 'path';
+import { getDotfilesDir } from './utils';
 
 /**
  * Type definitions for the theme system
@@ -54,6 +55,8 @@ export interface ResolvedTheme extends ThemeStructure {
 	accent: AccentVariations;
 	resolved_accent: string;
 	accent_source: 'hex' | 'palette' | 'default' | 'extracted';
+	// Set when extraction failed and a preset was used instead
+	fell_back_to?: string;
 }
 
 /**
@@ -199,7 +202,7 @@ export class ThemeEngine {
 	 */
 	private async loadThemeConfig(): Promise<{ wallpaper_mode: string; default_dark_theme: string; default_light_theme: string }> {
 		try {
-			const configPath = join(process.env.HOME || '~', '.dotfiles/src/config.toml');
+			const configPath = join(getDotfilesDir(), 'src/config.toml');
 			const configContent = await fs.readFile(configPath, 'utf-8');
 			
 			// Simple TOML parsing for theme section
@@ -298,7 +301,8 @@ export class ThemeEngine {
 			console.log('Falling back to default theme...');
 
 			// Fallback to default theme
-			return this.loadPresetTheme('catppuccin-mocha', accentOverride);
+			const fallback = await this.loadPresetTheme('catppuccin-mocha', accentOverride);
+			return { ...fallback, fell_back_to: 'catppuccin-mocha' };
 		}
 	}
 
@@ -399,7 +403,7 @@ export class ThemeEngine {
 	 * Get application config file path
 	 */
 	private getApplicationConfigPath(application: string): string {
-		const configDir = join(process.env.HOME || '~', '.dotfiles/src/config');
+		const configDir = join(getDotfilesDir(), 'src/config');
 
 		switch (application) {
 			case 'ags':
@@ -450,7 +454,7 @@ export class ThemeEngine {
 		timestamp?: number;
 	} | null> {
 		try {
-			const stateFile = join(process.env.HOME || '~', '.dotfiles/src/config.active.toml');
+			const stateFile = join(getDotfilesDir(), 'src/config.active.toml');
 			const content = await fs.readFile(stateFile, 'utf-8');
 
 			// Parse theme section information

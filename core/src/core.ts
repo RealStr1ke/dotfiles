@@ -451,6 +451,27 @@ class Dotfiles {
 			return;
 		}
 
+		// Without --force, change nothing if any link would replace an existing file or a wrong link
+		if (!force) {
+			const conflicts: string[] = [];
+			for (const [name, item] of Object.entries<any>(symlinks)) {
+				const absSource = path.isAbsolute(item.source) ? item.source : path.resolve(this.dotfilesPath, item.source);
+				const absTarget = path.isAbsolute(item.target) ? item.target : path.resolve(homeDir, item.target.replace(/^~\//, ''));
+				const problem = this.linkProblem(absSource, absTarget);
+				// Missing links and missing sources are fine here. Only things that would be replaced count.
+				if (problem && !problem.startsWith('not linked yet') && !problem.startsWith('source is missing')) {
+					conflicts.push(`${name}: ${problem}`);
+				}
+			}
+			if (conflicts.length > 0) {
+				this.log('error', `Nothing was changed. ${conflicts.length} link(s) would replace existing files:`);
+				for (const conflict of conflicts) this.log('warn', conflict);
+				this.log('error', 'Run again with --force to replace them. Each one is backed up first.');
+				process.exitCode = 1;
+				return;
+			}
+		}
+
 		// Create backup directory (or log intention in dry run)
 		if (!dryRun) {
 			try {

@@ -69,7 +69,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/RealStr1ke/dotfiles/main
 # Headless mode (automated)
 ./install.sh --headless
 
-# Force mode (passes --force to dots, which overwrites existing configs; nothing is forced by default)
+# Force mode (replaces existing files and wrong links; each one is backed up first)
 ./install.sh --force
 
 # Dry run (see what would be changed)
@@ -97,9 +97,6 @@ dots status
 
 # Update configurations
 dots update
-
-# Backup current configs
-dots backup
 ```
 
 The system handles symlink management, conflict resolution, and automated backups through TOML-based configuration.
@@ -139,7 +136,7 @@ For testing and development, a Docker environment is available. See [`core/docke
 - **Linux Only**: These configs target Linux (Wayland-first). macOS/Windows not supported.
 - **Fish Alias Only**: The `dots` command is a Fish alias (`alias dots="bun run ~/.dotfiles/core/main.ts"`). It won't exist in Bash/Zsh until you add your own alias.
 - **Dry Run Available**: Use `./install.sh --dry-run` or `dots install --dry-run` to preview symlinks/changes.
-- **Force Overwrites**: `--force` will replace existing files/symlinks. Use with caution.
+- **Conflicts**: without `--force`, `install` changes nothing if any link would replace an existing file or a wrong link. It tells you to run again with `--force`.
 - **Active Development**: Things change, break, get rewritten at 3AM. Pin a commit if you need stability.
 - **Personal Taste**: These are tuned to my workflow + Catppuccin Mocha Mauve aesthetic. Adjust to taste.
 - **Use At Your Own Risk**: No warranty. If it eats your rice, you keep both halves.
