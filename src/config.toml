@@ -42,6 +42,7 @@ swaync = { source = "src/config/swaync", target = "~/.config/swaync", type = "fo
 vicinae = { source = "src/config/vicinae", target = "~/.config/vicinae", type = "folder" }
 wava = { source = "src/config/wava", target = "~/.config/wava", type = "folder" }
 waypaper = { source = "src/config/waypaper", target = "~/.config/waypaper", type = "folder" }
+wezterm = { source = "src/config/wezterm", target = "~/.config/wezterm", type = "folder" }
 wlogout = { source = "src/config/wlogout", target = "~/.config/wlogout", type = "folder" }
 zellij = { source = "src/config/zellij", target = "~/.config/zellij", type = "folder" }
 code-flags_conf = { source = "src/config/code-flags.conf", target = "~/.config/code-flags.conf", type = "file" }
