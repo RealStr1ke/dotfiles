@@ -78,7 +78,7 @@ run_local_tests() {
     run_test "Dry-run installation" "cd /home/testuser/.dotfiles/core && bun run main.ts install --dry-run"
     
     # Test 5: Run actual installation
-    run_test "Actual installation" "cd /home/testuser/.dotfiles/core && bun run main.ts install --force"
+    run_test "Actual installation" "cd /home/testuser/.dotfiles/core && bun run main.ts install --force --yes"
     
     # Test 6: Verify some key symlinks were created
     run_test "Fish config symlink" "verify_symlink '/home/testuser/.config/fish' 'dotfiles/src/config/fish' 'Fish configuration'"
@@ -87,7 +87,7 @@ run_local_tests() {
     run_test "Status command" "cd /home/testuser/.dotfiles/core && bun run main.ts status"
     
     # Test 8: Re-run install (idempotent)
-    run_test "Re-run install" "cd /home/testuser/.dotfiles/core && bun run main.ts install --force"
+    run_test "Re-run install" "cd /home/testuser/.dotfiles/core && bun run main.ts install --force --yes"
     
     # Test 9: Status is clean after install (install no longer writes a state file)
     run_test "Status clean after install" "cd /home/testuser/.dotfiles/core && bun run main.ts status"
