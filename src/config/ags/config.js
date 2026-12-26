@@ -1,4 +1,5 @@
 // Import AGS + modules + other imports
+import Gdk from 'gi://Gdk?version=3.0';
 import { App, Utils, Service } from './modules/utils/imports.js';
 import AppLauncher from './modules/applauncher/applauncher.js';
 import Bar from './modules/bar/bar.js';
@@ -27,9 +28,9 @@ const monitorConfigs = [
 		name: 'docked-dual-monitor',
 		enabled: true,
 		condition: (monitors) => {
-			const hasHdmi1 = monitors.some(m => m.name === 'HDMI-A-1' && m.id === 1 && !m.disabled);
-			const hasDp1 = monitors.some(m => m.name === 'DP-1' && m.id === 2 && !m.disabled);
-			return hasHdmi1 && hasDp1;
+			const hasHdmi = monitors.some(m => m.name === 'HDMI-A-1' && !m.disabled);
+			const hasLaptop = monitors.some(m => /^eDP-\d+$/.test(m.name) && !m.disabled);
+			return hasHdmi && hasLaptop;
 		},
 		barMonitor: 'HDMI-A-1',
 	},
@@ -62,6 +63,19 @@ const monitorConfigs = [
 	},
 ];
 
+// The bar takes a GDK monitor index, and GDK doesn't use Hyprland's order.
+// Match by position instead: the GDK monitor at the same x/y as the Hyprland one.
+function gdkIndexFor(name) {
+	const mon = hyprland.monitors.find(m => m.name === name);
+	if (!mon) return -1;
+	const display = Gdk.Display.get_default();
+	for (let i = 0; i < display.get_n_monitors(); i++) {
+		const geo = display.get_monitor(i).get_geometry();
+		if (geo.x === mon.x && geo.y === mon.y) return i;
+	}
+	return -1;
+}
+
 function getPreferredMonitorIndex() {
 	const mons = hyprland.monitors;
 
@@ -72,9 +86,9 @@ function getPreferredMonitorIndex() {
 				? config.barMonitor(mons)
 				: config.barMonitor;
 
-			// If it's a string (monitor name), find its index
+			// If it's a string (monitor name), find its GDK index
 			if (typeof monitorTarget === 'string') {
-				const idx = mons.findIndex(m => m.name === monitorTarget);
+				const idx = gdkIndexFor(monitorTarget);
 				if (idx !== -1) return idx;
 			}
 			// If it's a number, return it directly

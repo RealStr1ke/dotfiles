@@ -17,7 +17,7 @@
 // list from hyprctl. It's for testing without touching the screen.
 
 import { mkdirSync, rmSync, writeFileSync, existsSync, readFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import {
 	type Device,
 	type Layout,
@@ -33,6 +33,10 @@ import {
 	planRestores,
 	readLayout,
 } from "./internal/layout-lib.ts";
+
+// The plugged-in screens at the last layout change. Auto only acts when this changes,
+// so switching a screen off (which fires a hotplug event) doesn't undo the choice.
+const CONNECTED_FILE = join(dirname(STATE_FILE), "connected");
 
 const USAGE = `Usage:
   layout.ts                           show this device and the layout in use
@@ -71,12 +75,16 @@ async function moveWorkspace(id: number, monitor: string): Promise<void> {
 
 // Moves workspaces back to the connected monitors that own their range.
 async function restoreWorkspaces(layout: Layout): Promise<void> {
-	const [workspaces, monitors] = await Promise.all([
+	// Owners come from every plugged-in screen, so ranges stay the same whether a
+	// screen is switched on or off. A move only goes to a screen that's on.
+	const [workspaces, connected, enabled] = await Promise.all([
 		hyprJson<Workspace[]>(["workspaces"]),
+		connectedMonitors(),
 		enabledMonitors(),
 	]);
 
-	for (const { id, monitor } of planRestores(layout.ranges, workspaces, monitors)) {
+	for (const { id, monitor } of planRestores(layout.ranges, workspaces, connected)) {
+		if (!enabled.some((m) => m.name === monitor)) continue;
 		try {
 			await moveWorkspace(id, monitor);
 			console.log(`Moved workspace ${id} back to ${monitor}`);
@@ -86,10 +94,21 @@ async function restoreWorkspaces(layout: Layout): Promise<void> {
 	}
 }
 
+function connectedKey(monitors: Monitor[]): string {
+	return monitors.map((m) => `${m.name}|${m.description}`).sort().join("\n");
+}
+
+function recordedConnected(): string | null {
+	return existsSync(CONNECTED_FILE) ? readFileSync(CONNECTED_FILE, "utf8") : null;
+}
+
 // Reloads Hyprland for the state file, then moves workspaces back (see top).
+// Records which screens are plugged in, for auto's change check.
 async function apply(layout: Layout): Promise<void> {
 	await reloadHyprland();
 	await restoreWorkspaces(layout);
+	mkdirSync(dirname(CONNECTED_FILE), { recursive: true });
+	writeFileSync(CONNECTED_FILE, connectedKey(await connectedMonitors()));
 }
 
 function writeState(name: string): void {
@@ -142,10 +161,16 @@ async function next(device: Device): Promise<void> {
 
 async function auto(device: Device, dryRun: boolean): Promise<void> {
 	const monitors: Monitor[] = await connectedMonitors();
-	const layouts = layoutsFor(device).map((name) => readLayout(device, name));
-	const chosen = chooseAuto(layouts, monitors, device.default);
 	const current = currentLayout(device);
 	console.log(`Connected: ${monitors.map((m) => m.name).join(", ") || "none"}`);
+
+	if (!dryRun && recordedConnected() === connectedKey(monitors)) {
+		console.log(`Plugged-in screens haven't changed, keeping ${current}`);
+		return;
+	}
+
+	const layouts = layoutsFor(device).map((name) => readLayout(device, name));
+	const chosen = chooseAuto(layouts, monitors, device.default);
 
 	if (!chosen) {
 		console.log(`No layout matches the connected monitors, keeping ${current}`);
