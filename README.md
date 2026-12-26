@@ -58,7 +58,7 @@ curl -fsSL "https://str1ke.codes/install" | bash
 
 **One-liner headless installation** (automatically installs Bun and dependencies):
 ```bash
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/RealStr1ke/dotfiles/master/install.sh)"
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/RealStr1ke/dotfiles/main/install.sh)"
 ```
 
 ### Installation Options
@@ -69,7 +69,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/RealStr1ke/dotfiles/mast
 # Headless mode (automated)
 ./install.sh --headless
 
-# Force mode (overwrite existing configs)
+# Force mode (passes --force to dots, which overwrites existing configs; nothing is forced by default)
 ./install.sh --force
 
 # Dry run (see what would be changed)

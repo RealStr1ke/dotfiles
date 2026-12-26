@@ -1,145 +1,122 @@
 #!/usr/bin/env bash
-# bash -c "`curl -fsSL https://raw.githubusercontent.com/RealStr1ke/dotfiles/master/install.sh`"
+# Sets up these dotfiles: clones or updates the repo, installs Bun if needed,
+# then runs `dots install`.
+# Install with: bash -c "$(curl -fsSL https://raw.githubusercontent.com/RealStr1ke/dotfiles/main/install.sh)"
+#
+# Usage:
+#   install.sh [--headless | --interactive] [--dry-run] [--force] [--verbose]
+#   install.sh --help
+#
+# Nothing is forced by default: --force is only passed to `dots` when you ask for it.
+#
+# Environment:
+#   DOTFILES_DIR     where the repo lives (default: ~/.dotfiles)
+#   DOTFILES_BRANCH  branch to clone and pull (default: main)
+#   BUN_VERSION      optional Bun release to install if Bun is missing (default: latest)
 
+set -euo pipefail
 
-# Check if git is installed
-if ! command -v git &> /dev/null; then
-	echo "Error: git is required but not installed. Please install git first."
-	exit 1
-fi
-
-# Set variables
-DOTFILES_DIR="$HOME/.dotfiles"
 REPO_URL="https://github.com/RealStr1ke/dotfiles.git"
+DOTFILES_DIR="${DOTFILES_DIR:-$HOME/.dotfiles}"
+DOTFILES_BRANCH="${DOTFILES_BRANCH:-main}"
+# Empty means the latest release. Set e.g. BUN_VERSION=bun-v1.4.5 to pin.
+BUN_VERSION="${BUN_VERSION:-}"
 
-# Clone the repository if it doesn't exist
-if [ ! -d "$DOTFILES_DIR" ]; then
-	echo "Cloning dotfiles repository..."
-	git clone "$REPO_URL" "$DOTFILES_DIR"
-else
-	echo "Dotfiles directory already exists. Pulling latest changes..."
-	cd "$DOTFILES_DIR" && git pull
-fi
+usage() {
+	cat <<'EOF'
+Usage: install.sh [options]
 
-# Change to dotfiles directory
-cd "$DOTFILES_DIR"
+  --headless     install without prompts (default)
+  --interactive  install with prompts
+  --dry-run      show what would happen; change nothing
+  --force        pass --force to dots
+  --verbose      more output
+  -h, --help     show this help
+EOF
+}
 
-# Detect OS
-detect_os() {
-	case "$OSTYPE" in
-		linux*)   echo "linux" ;;
-		darwin*)  echo "macos" ;;
-		cygwin)   echo "windows" ;;
-		msys)     echo "windows" ;;
-		win32)    echo "windows" ;;
-		*)
-			if [[ -f /etc/os-release ]]; then
-				echo "linux"
-			else
-				echo "unknown"
-			fi
-			;;
+die() {
+	printf 'Error: %s\n' "$*" >&2
+	exit 1
+}
+
+# ----- options (checked before anything is touched) -----
+mode="headless"
+dry_run=false
+force=false
+verbose=false
+
+for arg in "$@"; do
+	case "$arg" in
+		--headless)            mode="headless" ;;
+		--interactive|-i)      mode="interactive" ;;
+		--dry-run|-d)          dry_run=true ;;
+		--force|-f)            force=true ;;
+		--verbose|-v)          verbose=true ;;
+		-h|--help)             usage; exit 0 ;;
+		*)                     printf 'Unknown option: %s\n\n' "$arg" >&2; usage >&2; exit 2 ;;
 	esac
-}
+done
 
-# Install dependencies based on OS
-install_dependencies() {
-	local os
-	os=$(detect_os)
+# ----- checks -----
+[[ "$(uname -s)" == "Linux" ]] || die "these dotfiles are Linux only"
+command -v git >/dev/null || die "git is required. Install it first."
 
-	case "$os" in
-		"linux")
-			echo "Linux detected. Installing Bun..."
-			curl -fsSL https://bun.sh/install | bash
-			# Add bun to PATH for the current script execution
-			export PATH="$HOME/.bun/bin:$PATH"
-			;;
-		"macos")
-			echo "Error: macOS is not supported. These dotfiles are Linux-only."
-			exit 1
-			;;
-		"windows")
-			echo "Error: Windows is not supported. These dotfiles are Linux-only."
-			exit 1
-			;;
-		*) # "unknown"
-			echo "Error: Unknown OS detected. Cannot determine installation method."
-			echo "Please install Bun manually: curl -fsSL https://bun.sh/install | bash"
-			echo "Then run the installation again."
-			exit 1
-			;;
-	esac
-}
-
-run_installation() {
-	if ! command -v bun &> /dev/null; then
-		echo "Error: Bun not detected. Aborting."
-		exit 1
-	fi
-	
-	echo "Installing dependencies..."
-	cd "$DOTFILES_DIR/core"
-	bun install
-	
-	echo "Running installation program..."
-	
-	# Parse arguments passed to script
-	local mode="headless"
-	local extra_args=""
-	local has_args=false
-	
-	# Process all arguments passed to the script
-	for arg in "$@"; do
-		has_args=true
-		case $arg in
-			--interactive|-i)
-				mode="interactive"
-				;;
-			--headless|-h)
-				mode="headless"
-				;;
-			--force|-f)
-				extra_args="$extra_args --force"
-				;;
-			--dry-run|-d)
-				extra_args="$extra_args --dry-run"
-				;;
-			--verbose|-v)
-				extra_args="$extra_args --verbose"
-				;;
-			*)
-				echo "Unknown option: $arg"
-				echo "Available options: --interactive, --headless, --force, --dry-run, --verbose"
-				;;
-		esac
-	done
-	
-	# If no arguments provided, enable force mode for automated/remote installs
-	# This ensures smooth installation in Gitpod and other automated environments
-	if [ "$has_args" = false ]; then
-		extra_args="--force"
-		echo "No arguments provided - enabling automatic mode (headless + force)"
-	fi
-	
-	# Run the TypeScript CLI
-	echo "Executing: bun run main.ts install --$mode $extra_args"
-	bun run main.ts install --$mode $extra_args
-}
-
-# Ensure Bun is installed
-if command -v bun &> /dev/null; then
-	echo "Bun already installed."
-else
-	echo "Bun not found. Attempting automatic Bun installation..."
-	install_dependencies
-	if command -v bun &> /dev/null; then
-		echo "Bun installation appears successful."
+# ----- repo -----
+if [[ -d "$DOTFILES_DIR/.git" ]]; then
+	if [[ "$dry_run" == true ]]; then
+		echo "Would update $DOTFILES_DIR (git pull --ff-only, branch $DOTFILES_BRANCH)"
 	else
-		echo "Bun still not found after install attempt."
-		echo "Please install manually: curl -fsSL https://bun.sh/install | bash"
-		exit 1
+		echo "Updating $DOTFILES_DIR..."
+		git -C "$DOTFILES_DIR" pull --ff-only
 	fi
+elif [[ -e "$DOTFILES_DIR" ]]; then
+	die "$DOTFILES_DIR exists but isn't a git repo. Move it aside, or set DOTFILES_DIR."
+else
+	if [[ "$dry_run" == true ]]; then
+		echo "Would clone $REPO_URL (branch $DOTFILES_BRANCH) to $DOTFILES_DIR"
+		echo "Nothing to check yet, since the repo isn't here. Run without --dry-run first, or clone it by hand."
+		exit 0
+	fi
+	echo "Cloning $REPO_URL to $DOTFILES_DIR..."
+	git clone --branch "$DOTFILES_BRANCH" "$REPO_URL" "$DOTFILES_DIR"
 fi
 
-# Run installation
-run_installation "$@"
+CORE_DIR="$DOTFILES_DIR/core"
+
+# ----- Bun -----
+if ! command -v bun >/dev/null; then
+	if [[ "$dry_run" == true ]]; then
+		echo "Would install Bun (${BUN_VERSION:-latest}). Not installed, so the dry run stops here."
+		exit 0
+	fi
+	command -v curl >/dev/null || die "curl is required to install Bun"
+	echo "Installing Bun (${BUN_VERSION:-latest})..."
+	# The installer script isn't checksummed, so this trusts bun.sh over HTTPS.
+	curl -fsSL https://bun.sh/install | bash -s -- ${BUN_VERSION:+"$BUN_VERSION"}
+	export PATH="$HOME/.bun/bin:$PATH"
+	command -v bun >/dev/null || die "Bun installed, but it isn't on PATH. Add ~/.bun/bin to PATH and run this again."
+fi
+
+# ----- dependencies -----
+if [[ "$dry_run" == true && ! -d "$CORE_DIR/node_modules" ]]; then
+	echo "Would run bun install in $CORE_DIR"
+	echo "Dependencies aren't installed, so the dots dry run is skipped. Run without --dry-run to install them."
+	exit 0
+fi
+if [[ "$dry_run" == true ]]; then
+	echo "Dependencies already installed; skipping bun install on a dry run."
+else
+	echo "Installing dependencies..."
+	(cd "$CORE_DIR" && bun install)
+fi
+
+# ----- run dots -----
+args=(install "--$mode")
+[[ "$dry_run" == true ]] && args+=(--dry-run)
+[[ "$force" == true ]] && args+=(--force)
+[[ "$verbose" == true ]] && args+=(--verbose)
+
+echo "Running: bun run main.ts ${args[*]}"
+cd "$CORE_DIR"
+bun run main.ts "${args[@]}"
