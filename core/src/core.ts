@@ -729,11 +729,56 @@ class Dotfiles {
 		}
 	}
 
-	// Check status of dotfiles (to be implemented)
-	status() {
+	// Checks every configured link without changing anything. Returns true when all are good.
+	status(): boolean {
 		this.initializeSession();
 		this.log('info', 'Checking dotfiles status...');
-		// Status checking logic here
+		this.loadConfig();
+
+		const symlinks = (this.config?.symlinks ?? {}) as Record<string, { source: string; target: string }>;
+		const homeDir = os.homedir();
+		const entries = Object.entries(symlinks).sort(([a], [b]) => a.localeCompare(b));
+		const problems: string[] = [];
+
+		for (const [name, item] of entries) {
+			const absSource = path.isAbsolute(item.source) ? item.source : path.resolve(this.dotfilesPath, item.source);
+			const absTarget = path.isAbsolute(item.target) ? item.target : path.resolve(homeDir, item.target.replace(/^~\//, ''));
+			const problem = this.linkProblem(absSource, absTarget);
+			if (problem) problems.push(`${name}: ${problem}`);
+		}
+
+		const ok = entries.length - problems.length;
+		this.log('info', `${ok} of ${entries.length} links are correct`);
+		for (const problem of problems) this.log('warn', problem);
+
+		if (problems.length > 0) {
+			this.log('error', `${problems.length} problem(s). Run 'dots install --dry-run' to see what install would change.`);
+			return false;
+		}
+		this.log('info', 'Status check completed: everything is linked.');
+		return true;
+	}
+
+	// What's wrong with one link, or null when it's correct.
+	private linkProblem(absSource: string, absTarget: string): string | null {
+		if (!fs.existsSync(absSource)) return `source is missing (${absSource})`;
+
+		let stat: fs.Stats;
+		try {
+			stat = fs.lstatSync(absTarget);
+		} catch {
+			return `not linked yet (${absTarget})`;
+		}
+		if (!stat.isSymbolicLink()) return `a real file or folder is in the way (${absTarget})`;
+
+		let actual: string;
+		try {
+			actual = fs.realpathSync(absTarget);
+		} catch {
+			return `broken link (${absTarget})`;
+		}
+		const expected = fs.realpathSync(absSource);
+		return actual === expected ? null : `links to ${actual}, expected ${expected}`;
 	}
 
 	// Remove all symlinks and clean up active state

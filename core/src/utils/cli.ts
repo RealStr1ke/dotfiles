@@ -461,14 +461,11 @@ class CLI {
 		console.log('📊 Checking dotfiles status...');
 
 		try {
-			// Call the core status method
-			this.dotfiles.status();
-
-			// Additional status info we can add here
-			if (this.options.verbose) {
-				console.log('Use --verbose for detailed status information');
+			const healthy = this.dotfiles.status();
+			if (!healthy) {
+				console.error('❌ Status check found problems');
+				process.exit(1);
 			}
-
 			console.log('✅ Status check completed');
 		} catch (error) {
 			console.error('❌ Status check failed:', error);
