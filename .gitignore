@@ -2,7 +2,6 @@
 backup/
 node_modules/
 ignore/*
-bun.lock
 bun.lockb
 package-lock.json
 config.dots.json
