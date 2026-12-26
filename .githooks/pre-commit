@@ -1,0 +1,11 @@
+#!/bin/sh
+# Blocks a commit when the staged changes contain a secret (API key, token, private key).
+# Uses gitleaks (pacman -S gitleaks). If gitleaks isn't installed, warn and let the commit through.
+# Bypass once with: git commit --no-verify
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+	echo "pre-commit: gitleaks not installed, skipping the secret scan" >&2
+	exit 0
+fi
+
+exec gitleaks git --pre-commit --staged --redact --no-banner

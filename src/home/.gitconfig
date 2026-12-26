@@ -183,6 +183,10 @@
 	process = git-lfs filter-process
 	required = true
 
+[core]
+	# Shared pre-commit hook: scans staged changes for secrets with gitleaks
+	hooksPath = ~/.dotfiles/.githooks
+
 [include]
 	# Machine-local settings (not tracked), e.g. safe.directory for repos owned by other users
 	path = ~/.gitconfig.local
