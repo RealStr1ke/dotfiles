@@ -500,7 +500,9 @@ class Dotfiles {
 				}
 
 				if (!sourceExists) {
-					this.log('warn', `Source for '${name}' does not exist (${absSource}). Will create placeholder based on type.`);
+					this.log('error', `Source for '${name}' is missing (${absSource}). Skipping it. Fix the path in config.toml or restore the file.`);
+					errorCount++;
+					continue;
 				}
 
 				// Ensure target parent directory exists
@@ -639,35 +641,6 @@ class Dotfiles {
 
 				if (alreadyCorrect) continue;
 
-				// Create missing source files/directories
-				if (!sourceExists) {
-					const sourceParent = path.dirname(absSource);
-					const isDirectory = type === 'folder';
-
-					if (dryRun) {
-						this.log('info', `Dry run: would create placeholder ${isDirectory ? 'directory' : 'file'} for missing source '${name}' at ${absSource}`);
-					} else {
-						try {
-							if (!fs.existsSync(sourceParent)) {
-								fs.mkdirSync(sourceParent, { recursive: true });
-							}
-
-							if (isDirectory) {
-								fs.mkdirSync(absSource, { recursive: true });
-								this.log('info', `Created placeholder directory for '${name}' at ${absSource}`);
-							} else {
-								fs.writeFileSync(absSource, '', 'utf8');
-								this.log('info', `Created placeholder file for '${name}' at ${absSource}`);
-							}
-							sourceExists = true;
-						} catch (e: any) {
-							this.log('error', `Failed to create placeholder for '${name}': ${e?.message || e}`);
-							errorCount++;
-							continue;
-						}
-					}
-				}
-
 				// Determine symlink type for creation
 				let symlinkType: fs.symlink.Type | undefined;
 				if (type) {
@@ -721,6 +694,9 @@ class Dotfiles {
 		// Log operation summary
 		const totalItems = Object.keys(symlinks).length;
 		this.log('info', `Symlink operation summary: ${processedCount} ${dryRun ? 'would be created' : 'created'}, ${skippedCount} already correct, ${errorCount} errors out of ${totalItems} total`);
+		if (errorCount > 0) {
+			process.exitCode = 1;
+		}
 
 		if (dryRun) {
 			this.log('info', 'Dry run complete: no changes were made.');
