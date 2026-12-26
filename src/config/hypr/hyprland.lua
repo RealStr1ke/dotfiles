@@ -141,8 +141,8 @@ hl.on("hyprland.start", function()
 	-- idle lock, see hypridle.conf --
 	hl.exec_cmd("hypridle")
 
-	-- picks the device layout that matches the connected monitors (at login and on plug/unplug) --
-	hl.exec_cmd("~/.config/hypr/layouts/internal/layout-watch.ts")
+	-- picks the device layout that matches the connected monitors (at login and on plug/unplug); restarts the watcher and logs to ~/.local/state/hypr/layout-watch.log --
+	hl.exec_cmd("~/.config/hypr/layouts/internal/layout-watch.sh")
 
 	-- copyq daemon --
 	-- hl.exec_cmd("copyq")
