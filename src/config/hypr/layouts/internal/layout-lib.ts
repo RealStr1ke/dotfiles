@@ -189,3 +189,11 @@ export function chooseAuto(layouts: Layout[], monitors: Monitor[], defaultName: 
 	);
 	return candidates[0];
 }
+
+// Workspace N as seen on a monitor: N maps into that monitor's range from the
+// layouts. With the laptop range 1-10 and the external 11-20, workspace 1 on the
+// external screen is 11. With no range for the monitor, N is used as it is.
+export function workspaceFor(n: number, monitor: Monitor, ranges: Range[]): number {
+	const range = ranges.find((r) => matches(r.output, monitor));
+	return range ? range.from - 1 + n : n;
+}

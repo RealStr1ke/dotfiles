@@ -34,9 +34,9 @@ function Workspaces(monitor) {
 	// 	else return 'bw-unoccupied';
 	// };
 
-	const array = Array.from({ length: 9 }, (_, i) => i + 1 + (monitor * 10));
+	// Buttons are 1-9. Each one is the focused monitor's workspace N (workspaces.ts does the mapping).
+	const array = Array.from({ length: 9 }, (_, i) => i + 1);
 	// const array = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-	// console.log(array, monitor);
 	return Box({
 		className: 'bar-workspaces',
 		children: array.map(i => {
@@ -46,8 +46,7 @@ function Workspaces(monitor) {
 					try {
 						// exec(`bash -c "~/.config/hypr/scripts/tools/workspaces workspace ${i}"`);
 						console.log(`Switching to workspace ${i}`);
-						// exec(`hyprctl dispatch workspace ${i}`);
-						exec(`hyprctl dispatch "hl.dsp.focus({ workspace = ${i} })"`)
+						exec(`bash -c "$HOME/.config/hypr/scripts/tools/workspaces.ts focus ${i}"`);
 					} catch (error) {
 						console.log(error);
 					}
@@ -58,9 +57,15 @@ function Workspaces(monitor) {
 				connections: [[
 					Hyprland,
 					btn => {
-						btn.toggleClassName('bw-focused', Hyprland.active.workspace.id == i);
-						btn.toggleClassName('bw-occupied', Hyprland.active.workspace.id == i || Hyprland.getWorkspace(i)?.windows > 0);
-						btn.toggleClassName('bw-unoccupied', !(Hyprland.active.workspace.id == i || Hyprland.getWorkspace(i)?.windows > 0));
+						// Monitor ranges start at 0 or 10 (laptop 1-10, external 11-20), so the base is the focused workspace's decade.
+						const focusedId = Hyprland.active.workspace.id;
+						const base = focusedId > 0 ? Math.floor((focusedId - 1) / 10) * 10 : 0;
+						const id = base + i;
+						const active = focusedId == id;
+						const occupied = Hyprland.getWorkspace(id)?.windows > 0;
+						btn.toggleClassName('bw-focused', active);
+						btn.toggleClassName('bw-occupied', active || occupied);
+						btn.toggleClassName('bw-unoccupied', !(active || occupied));
 					},
 				]],
 			});
