@@ -75,12 +75,14 @@ local apps = {
 		kitty = "kitty",
 		gnome = "gnome-terminal",
 	},
-	browser = {
+    browser = {
+		helium = "helium-browser",
 		zen = "zen-browser",
 		firefox = "firefox",
 		firefox_dev = "firefox-developer-edition",
 	},
 	editor = {
+	    zed = "zeditor",
 		vscode_insiders = "code-insiders",
 		neovim = "kitty --detach nvim",
 		gedit = "gedit",
@@ -106,13 +108,18 @@ local apps = {
 	polkit = {
 		hyprpolkit = "systemctl --user start hyprpolkitagent",
 		lxpolkit = "/usr/lib/lxpolkit/lxpolkit",
-	},
+    },
+    social = {
+        discord = "discord",
+        vesktop = "vesktop",
+        equibop = "equibop",
+    },
 	other = {
-		discord = "vesktop",
 		obsidian = "obsidian",
 		hyprlock = "hyprlock",
 		calculator = "qalculate-gtk",
-		colorpicker = "~/.config/hypr/scripts/tools/colorpicker.ts --notify",
+		asus = "rog-control-center",
+        colorpicker = "~/.config/hypr/scripts/tools/colorpicker.ts --notify",
 	}
 }
 
@@ -129,9 +136,6 @@ local wallpaper = home .. "/.dotfiles/assets/wallpapers/collection/discord-snows
 
 --- [ AUTOSTART ] ---
 hl.on("hyprland.start", function()
-	-- spotifyd daemon --
-	-- hl.exec_cmd("spotifyd --no-daemon")
-
 	-- aylur's gtk shell --
 	hl.exec_cmd("ags")
 
@@ -146,6 +150,9 @@ hl.on("hyprland.start", function()
 
 	-- copyq daemon --
 	-- hl.exec_cmd("copyq")
+	
+	-- rog control center --
+	hl.exec_cmd("rog-control-center")
 
 	-- polkit --
 	-- hl.exec_cmd("/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1")
@@ -170,6 +177,9 @@ hl.on("hyprland.start", function()
 	-- network manager applet --
     hl.exec_cmd("nm-applet")
 
+	-- gnome keyring daemon --
+	hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
+
 	-- hyprland language server --
 	hl.exec_cmd("hyprls")
 
@@ -178,18 +188,19 @@ hl.on("hyprland.start", function()
 
 	-- vicinae --
 	hl.exec_cmd("vicinae server")
-	
+
 end)
 
 --- [ ENVIRONMENT VARIABLES ] ---
 local env = {
 	["XCURSOR_SIZE"] = "24",
-	["HYPRCURSOR_SIZE"] = "30",
-	["HYPRCURSOR_THEME"] = "Catppuccin-Mocha-Dark",
+	["HYPRCURSOR_SIZE"] = "24",
+	["XCURSOR_THEME"] = "Bibata-Modern-Classic",
+	["HYPRCURSOR_THEME"] = "Bibata-Modern-Classic",
 
 	["XDG_CURRENT_DESKTOP"] = "Hyprland",
 	["QT_QPA_PLATFORMTHEME"] = "qt6ct",
-	["GTK_THEME"] = "Catppuccin-Mocha-Standard-Mauve-Dark",
+	-- ["GTK_THEME"] = "catppuccin-mocha-mauve-standard+default",
 }
 
 -- load env vars
@@ -209,7 +220,7 @@ hl.config({
             active_border   = { colors = {"rgb(f5e0dc)", "rgb(fab387)", "rgb(b4befe)", "rgb(cba6f7)"}, angle = 45 },
             inactive_border = "rgb(181825)",
         },
-		
+
 		resize_on_border = true,
         allow_tearing = true,
         layout = "dwindle",
@@ -243,7 +254,13 @@ hl.config({
     animations = {
         enabled = true,
     },
+
+    render = {
+        cm_auto_hdr = 0,
+        -- direct_scanout = 1
+    }
 })
+
 
 --- [ ANIMATIONS ] ---
 
@@ -283,10 +300,9 @@ hl.config({
 
         follow_mouse = 1,
 		mouse_refocus = true,
-	
-        sensitivity = -0.6,
-		accel_profile = "adaptive",
-        force_no_accel = true,
+
+        sensitivity = 0,
+		accel_profile = "flat",
 
 		touchpad = {
             natural_scroll = true,
@@ -370,10 +386,10 @@ cmdBind(keybind({keys.super, "M"}), apps.music.spotify)
 cmdBind(keybind({keys.super, keys.shift, "M"}), apps.music.feishin)
 
 -- Browser
-cmdBind(keybind({keys.super, "B"}), apps.browser.zen)
+cmdBind(keybind({keys.super, "B"}), apps.browser.helium)
 
 -- Code Editor
-cmdBind(keybind({keys.super, "I"}), apps.editor.vscode_insiders)
+cmdBind(keybind({keys.super, "I"}), apps.editor.zed)
 cmdBind(keybind({keys.super, keys.shift, "I"}), apps.editor.neovim)
 
 -- Text Editor
@@ -383,7 +399,8 @@ cmdBind(keybind({keys.super, "N"}), apps.editor.gedit)
 cmdBind(keybind({keys.super, "O"}), apps.other.obsidian)
 
 -- Discord
-cmdBind(keybind({keys.super, "D"}), apps.other.discord)
+cmdBind(keybind({ keys.super, "D" }), apps.social.discord)
+cmdBind(keybind({ keys.super, keys.shift, "D" }), apps.social.equibop)
 
 -- Calculator
 cmdBind(keybind({"XF86Calculator"}), apps.other.calculator)
