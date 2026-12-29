@@ -16,6 +16,7 @@ killOtherNotifDaemons(); // Kill other notification daemons
 let scssTimer = 0;
 Utils.subprocess([
 	'inotifywait',
+	'--quiet',
 	'--recursive',
 	'--event', 'create,modify,move,delete',
 	'-m', App.configDir + '/assets/styles',

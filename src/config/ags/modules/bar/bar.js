@@ -51,9 +51,9 @@ export default monitor => Window({
 	anchor: ['top', 'left', 'right'],
 	exclusivity: 'exclusive',
 	child: CenterBox({
-		className: 'bar',
-		startWidget: Left(monitor.monitor),
-		centerWidget: Center(),
-		endWidget: Right(),
+		class_name: 'bar',
+		start_widget: Left(monitor.monitor),
+		center_widget: Center(),
+		end_widget: Right(),
 	}),
 });

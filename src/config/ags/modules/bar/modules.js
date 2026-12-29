@@ -1,15 +1,14 @@
 import { App, Variable, Utils, Widget, Hyprland, Notifications, Network, Mpris, Audio, Battery, SystemTray } from '../utils/imports.js';
-import settings from '../settings.js';
+import settings from '../utils/settings.js';
 const { exec, execAsync } = Utils;
 const { Box, Button, Label, Revealer, Icon, EventBox, Slider, ProgressBar, CircularProgress } = Widget;
 
 function Launcher() {
 	return Box({
-		className: 'bar-launcher',
-		orientation: 'h',
+		class_name: 'bar-launcher',
 		child: Button({
-			onPrimaryClick: () => exec('vicinae toggle'),
-			onSecondaryClick: () => exec('vicinae toggle'),
+			on_primary_click: () => exec('vicinae toggle'),
+			on_secondary_click: () => exec('vicinae toggle'),
 			child: Icon({
 				icon: `${App.configDir}/assets/images/hyprland-logo.png`,
 				size: 16,
@@ -28,66 +27,59 @@ function Workspaces(monitor) {
 	const icons = iconSets[Math.floor(Math.random() * iconSets.length)];
 	// const icons = iconSets[2];
 
-	// const status = num => {
-	// 	if (Hyprland.active.workspace.id == num) return 'bw-focused bw-occupied';
-	// 	else if (Hyprland.getWorkspace(num)?.windows > 0) return 'bw-occupied';
-	// 	else return 'bw-unoccupied';
-	// };
-
 	// Buttons are 1-9. Each one is the focused monitor's workspace N (workspaces.ts does the mapping).
 	const array = Array.from({ length: 9 }, (_, i) => i + 1);
-	// const array = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 	return Box({
-		className: 'bar-workspaces',
+		class_name: 'bar-workspaces',
 		children: array.map(i => {
-			// console.log(i);
 			return Button({
-				onClicked: () => {
+				on_clicked: () => {
 					try {
-						// exec(`bash -c "~/.config/hypr/scripts/tools/workspaces workspace ${i}"`);
 						console.log(`Switching to workspace ${i}`);
 						exec(`bash -c "$HOME/.config/hypr/scripts/tools/workspaces.ts focus ${i}"`);
 					} catch (error) {
 						console.log(error);
 					}
 				},
-				// className: status(i),
-				// onScrollUp: () => {},
 				child: Label({ label: `${icons[array.indexOf(i)]}` }),
-				connections: [[
-					Hyprland,
-					btn => {
-						// Monitor ranges start at 0 or 10 (laptop 1-10, external 11-20), so the base is the focused workspace's decade.
-						const focusedId = Hyprland.active.workspace.id;
-						const base = focusedId > 0 ? Math.floor((focusedId - 1) / 10) * 10 : 0;
-						const id = base + i;
-						const active = focusedId == id;
-						const occupied = Hyprland.getWorkspace(id)?.windows > 0;
-						btn.toggleClassName('bw-focused', active);
-						btn.toggleClassName('bw-occupied', active || occupied);
-						btn.toggleClassName('bw-unoccupied', !(active || occupied));
-					},
-				]],
+				setup: self => self.hook(Hyprland, btn => {
+					// Monitor ranges start at 0 or 10 (laptop 1-10, external 11-20), so the base is the focused workspace's decade.
+					const focusedId = Hyprland.active.workspace.id;
+					const base = focusedId > 0 ? Math.floor((focusedId - 1) / 10) * 10 : 0;
+					const id = base + i;
+					const active = focusedId == id;
+					const occupied = Hyprland.getWorkspace(id)?.windows > 0;
+					btn.toggleClassName('bw-focused', active);
+					btn.toggleClassName('bw-occupied', active || occupied);
+					btn.toggleClassName('bw-unoccupied', !(active || occupied));
+				}, 'changed'),
 			});
 		}),
 	});
 }
 
 function ClientTitle() {
+	const replacementsVar = settings.global;
 	return Label({
-		className: 'bar-title',
-		connections: [[Hyprland, label => {
-			let window;
-			if (Hyprland.active.client.class) window = Hyprland.active.client.class;
-			else window = 'Desktop';
-			const replacements = settings.global.classReplacements;
-			if (replacements[window]) {
-				window = replacements[window];
-			} else {
-				window = window.length > 25 ? window.substring(0, 25) + '...' : window;
-			}
-			label.label = window;
-		}]],
+		class_name: 'bar-title',
+		setup: self => {
+			const update = () => {
+				let window;
+				if (Hyprland.active.client.class) window = Hyprland.active.client.class;
+				else window = 'Desktop';
+				const replacements = replacementsVar.value.classReplacements || {};
+				if (replacements[window]) {
+					window = replacements[window];
+				} else {
+					window = window.length > 25 ? window.substring(0, 25) + '...' : window;
+				}
+				self.label = window;
+			};
+			// Update on window focus change
+			self.hook(Hyprland, update, 'changed');
+			// Update in realtime whenever settings.json is saved
+			replacementsVar.connect('changed', update);
+		},
 	});
 }
 
@@ -161,17 +153,17 @@ function SystemInfo() {
 
 	return system;
 }
+
 */
 
 function PowerMenu() {
-	const powermenu = Button({
-		onPrimaryClick: () => exec('bash -c "~/.config/wlogout/launch.sh"'),
-		className: 'bar-powermenu',
+	return Button({
+		on_primary_click: () => exec('bash -c "~/.config/wlogout/launch.sh"'),
+		class_name: 'bar-powermenu',
 		child: Label({
 			label: '',
 		}),
 	});
-	return powermenu;
 }
 
 function Clock(type) {
@@ -179,68 +171,54 @@ function Clock(type) {
 		let hover = false;
 		let hoverRevealer = false;
 		const clockRevealer = EventBox({
-			className: 'bar-clock-revealer',
-			onHover: () => hover = true,
-			onHoverLost: () => hover = false,
+			class_name: 'bar-clock-revealer',
+			on_hover: () => { hover = true; },
+			on_hover_lost: () => { hover = false; },
 			child: Box({
 				children: [
 					Label({
-						className: 'bcr-clock',
-						connections: [[
-							1000, // update every second
-							label => execAsync(['date', '+%I:%M:%S %p'])
-								.then(date => label.label = date).catch(console.error)]],
+						class_name: 'bcr-clock',
+						setup: self => self.poll(1000, label => {
+							execAsync(['date', '+%I:%M:%S %p'])
+								.then(date => label.label = date).catch(console.error);
+						}),
 					}),
 					Revealer({
 						transition: 'slide_left',
-						'transition-duration': 350,
+						transition_duration: 350,
 						child: EventBox({
-							onHover: () => hoverRevealer = true,
-							onHoverLost: () => hoverRevealer = false,
+							on_hover: () => { hoverRevealer = true; },
+							on_hover_lost: () => { hoverRevealer = false; },
 							child: Label({
-								className: 'bcr-date',
-								connections: [[
-									1000, // update every 60000ms
-									label => execAsync(['date', '+%A, %B %d, %Y (%V)'])
-										.then(date => label.label = date).catch(console.error)]],
+								class_name: 'bcr-date',
+								setup: self => self.poll(60000, label => {
+									execAsync(['date', '+%A, %B %d, %Y (%V)'])
+										.then(date => label.label = date).catch(console.error);
+								}),
 							}),
 						}),
-						connections: [[
-							10, // update every 100ms
-							(revealer) => {
-								// exec(`notify-send ${revealer.reveal_child}`);
-								if (hover || hoverRevealer) {
-									revealer.reveal_child = true;
-								} else {
-									revealer.reveal_child = false;
-								}
-							},
-						]],
+						setup: self => self.poll(100, revealer => {
+							revealer.reveal_child = hover || hoverRevealer;
+						}),
 					}),
 				],
 			}),
 		});
-		return clock;
+		return clockRevealer;
 	} else if (type === 'button') {
 		let shortLong = true;
 		const clock = Button({
-			onPrimaryClick: () => shortLong = !shortLong,
-			className: 'bar-clock-button',
+			on_primary_click: () => { shortLong = !shortLong; },
+			class_name: 'bar-clock-button',
 			child: Label({
-				className: 'bcb-label',
-				connections: [[
-					10, // update every 10ms
-					label => {
-						// console.log("BUTTON HAS BEEN SELECTED")
-						if (shortLong == false) {
-							execAsync(['date', '+%I:%M:%S %p | %a, %b %d, %Y'])
-								.then(date => label.label = date).catch(console.error);
-						} else if (shortLong == true) {
-							execAsync(['date', '+%I:%M:%S %p | %A, %B %d, %Y (%V)'])
-								.then(date => label.label = date).catch(console.error);
-						};
-					},
-				]],
+				class_name: 'bcb-label',
+				setup: self => self.poll(1000, label => {
+					const format = shortLong
+						? '+%I:%M:%S %p | %A, %B %d, %Y (%V)'
+						: '+%I:%M:%S %p | %a, %b %d, %Y';
+					execAsync(['date', format])
+						.then(date => label.label = date).catch(console.error);
+				}),
 			}),
 		});
 		return clock;
@@ -251,89 +229,74 @@ function NetworkInfo() {
 	let hover = false;
 	let hoverRevealer = false;
 	const network = EventBox({
-		className: 'bar-network',
-		onHover: () => hover = true,
-		onHoverLost: () => hover = false,
+		class_name: 'bar-network',
+		on_hover: () => { hover = true; },
+		on_hover_lost: () => { hover = false; },
 		child: Box({
 			children: [
 				Label({
-					className: 'bn-icon',
-					connections: [[
-						Network,
-						label => {
-							let icon = '';
-							if (Network.connectivity == 'unknown' || Network.connectivity == 'none') {
-								icon = '󰤭';
-							} else if (Network.wifi) {
-								if (Network.wifi.internet === 'connected') {
-									const wifiStrength = Network.wifi.strength; // 0 - 100
-									if (wifiStrength >= 100) {
-										icon = '󰤩';
-									} else if (wifiStrength > 75) {
-										icon = '󰤥';
-									} else if (wifiStrength > 50) {
-										icon = '󰤢';
-									} else if (wifiStrength > 25) {
-										icon = '󰤟';
-									} else {
-										icon = '󰤯';
-									}
-								} else if (Network.wifi.internet === 'connecting') {
-									icon = '';
-								} else if (Network.wifi.internet === 'disconnected') {
-									icon = '󰤭';
+					class_name: 'bn-icon',
+					setup: self => self.hook(Network, label => {
+						let icon = '';
+						if (Network.connectivity == 'unknown' || Network.connectivity == 'none') {
+							icon = '󰤭';
+						} else if (Network.wifi) {
+							if (Network.wifi.internet === 'connected') {
+								const wifiStrength = Network.wifi.strength; // 0 - 100
+								if (wifiStrength >= 100) {
+									icon = '󰤩';
+								} else if (wifiStrength > 75) {
+									icon = '󰤥';
+								} else if (wifiStrength > 50) {
+									icon = '󰤢';
+								} else if (wifiStrength > 25) {
+									icon = '󰤟';
+								} else {
+									icon = '󰤯';
 								}
-							} else if (Network.wired) {
-								icon = '󰈀';
+							} else if (Network.wifi.internet === 'connecting') {
+								icon = '';
+							} else if (Network.wifi.internet === 'disconnected') {
+								icon = '󰤭';
 							}
-							label.label = icon;
-						},
-					]],
+						} else if (Network.wired) {
+							icon = '󰈀';
+						}
+						label.label = icon;
+					}, 'changed'),
 				}),
 				Revealer({
 					transition: 'slide_left',
-					'transition-duration': 350,
+					transition_duration: 350,
 					child: EventBox({
-						onHover: () => hoverRevealer = true,
-						onHoverLost: () => hoverRevealer = false,
+						on_hover: () => { hoverRevealer = true; },
+						on_hover_lost: () => { hoverRevealer = false; },
 						child: Label({
-							className: 'bn-text',
-							connections: [[
-								Network,
-								label => {
-									let text = '';
-									if (Network.connectivity === 'unknown') {
-										text = 'Unknown';
-									} else if (Network.connectivity === 'none') {
-										text = 'Not Connected';
-									} else if (Network.wifi) {
-										if (Network.wifi.internet === 'disconnected') {
-											text = 'Disconnected';
-										} else if (Network.wifi.internet === 'connecting') {
-											text = 'Connecting';
-										} else if (Network.wifi.internet === 'connected') {
-											text = Network.wifi.ssid;
-										}
-									} else if (Network.wired) {
-										text = 'Wired';
+							class_name: 'bn-text',
+							setup: self => self.hook(Network, label => {
+								let text = '';
+								if (Network.connectivity === 'unknown') {
+									text = 'Unknown';
+								} else if (Network.connectivity === 'none') {
+									text = 'Not Connected';
+								} else if (Network.wifi) {
+									if (Network.wifi.internet === 'disconnected') {
+										text = 'Disconnected';
+									} else if (Network.wifi.internet === 'connecting') {
+										text = 'Connecting';
+									} else if (Network.wifi.internet === 'connected') {
+										text = Network.wifi.ssid;
 									}
-									// console.log(text)
-									label.label = text;
-								},
-							]],
+								} else if (Network.wired) {
+									text = 'Wired';
+								}
+								label.label = text;
+							}, 'changed'),
 						}),
 					}),
-					connections: [[
-						100, // update every 100ms
-						(revealer) => {
-							// exec(`notify-send ${revealer.reveal_child}`);
-							if (hover || hoverRevealer) {
-								revealer.reveal_child = true;
-							} else {
-								revealer.reveal_child = false;
-							}
-						},
-					]],
+					setup: self => self.poll(100, revealer => {
+						revealer.reveal_child = hover || hoverRevealer;
+					}),
 				}),
 			],
 		}),
@@ -345,63 +308,52 @@ function VolumeInfo() {
 	let hover = false;
 	let hoverRevealer = false;
 	const volume = EventBox({
-		className: 'bar-volume',
-		onHover: () => hover = true,
-		onHoverLost: () => hover = false,
+		class_name: 'bar-volume',
+		on_hover: () => { hover = true; },
+		on_hover_lost: () => { hover = false; },
 		child: Box({
 			children: [
 				Label({
-					className: 'bv-icon',
-					connections: [[Audio, label => {
+					class_name: 'bv-icon',
+					setup: self => self.hook(Audio, label => {
 						if (!Audio.speaker) {
 							label.label = '󰖁';
-						} else if (Audio.speaker.isMuted) {
+						} else if (Audio.speaker.is_muted) {
 							label.label = '';
-						} else if (Audio.speaker.volume * 10000 > 50) {
+						} else if (Audio.speaker.volume * 100 > 50) {
 							label.label = '󰕾';
-						} else if ((Audio.speaker.volume * 10000) > 0) {
+						} else if (Audio.speaker.volume * 100 > 0) {
 							label.label = '󰖀';
 						} else {
 							label.label = '';
 						}
-						return;
-					}, 'speaker-changed']],
+					}, 'speaker-changed'),
 				}),
 				Revealer({
 					transition: 'slide_right',
-					'transition-duration': 350,
-					child: EventBox ({
-						onHover: () => hoverRevealer = true,
-						onHoverLost: () => hoverRevealer = false,
+					transition_duration: 350,
+					child: EventBox({
+						on_hover: () => { hoverRevealer = true; },
+						on_hover_lost: () => { hoverRevealer = false; },
 						child: Box({
-							className: 'bv-slider',
+							class_name: 'bv-slider',
 							css: 'min-width: 140px',
 							child: Slider({
-								// className: 'bv-slider',
 								hexpand: true,
-								drawValue: false,
-								onChange: ({ value }) => Audio.speaker.volume = value,
-								connections: [[Audio, slider => {
+								draw_value: false,
+								on_change: ({ value }) => {
+									if (Audio.speaker) Audio.speaker.volume = value;
+								},
+								setup: self => self.hook(Audio, slider => {
 									if (!Audio.speaker) {return;}
-									// console.log(`Volume: ${Audio.speaker.volume * 100}`)
 									slider.value = Audio.speaker.volume;
-								}, 'speaker-changed']],
+								}, 'speaker-changed'),
 							}),
 						}),
 					}),
-					connections: [[
-						100, // update every 100ms
-						(revealer) => {
-							// exec(`notify-send ${revealer.reveal_child}`);
-							if (hover || hoverRevealer) {
-								// console.log("Should reveal")
-								revealer.reveal_child = true;
-							} else {
-								// console.log("Should not reveal")
-								revealer.reveal_child = false;
-							}
-						},
-					]],
+					setup: self => self.poll(100, revealer => {
+						revealer.reveal_child = hover || hoverRevealer;
+					}),
 				}),
 			],
 		}),
@@ -413,57 +365,47 @@ function BatteryInfo() {
 	let hover = false;
 	let hoverRevealer = false;
 	const battery = EventBox({
-		className: 'bar-battery',
-		onHover: () => hover = true,
-		onHoverLost: () => hover = false,
+		class_name: 'bar-battery',
+		on_hover: () => { hover = true; },
+		on_hover_lost: () => { hover = false; },
 		child: Box({
 			children: [
 				Label({
-					className: 'bb-icon',
-					connections: [[Battery, label => {
+					class_name: 'bb-icon',
+					setup: self => self.hook(Battery, label => {
 						const icons = ['󰂎', '󰁺', '󰁻', '󰁼', '󰁽', '󰁾', '󰁿', '󰂀', '󰂁', '󰂂', '󰁹'];
-						// console.log((Math.floor(Battery.percent / 10) + 1) * 10)
 						if (Battery.charging) {
 							label.label = '󰂄';
+						} else if (Battery.percent < 0) {
+							label.label = '';
 						} else {
-							label.label = `${icons[Math.floor(Battery.percent / 10)]}`;
-							// console.log(Math.floor(Battery.percent / 10))
+							// Clamp so 100% (index 10) is the last icon, never out of range.
+							const index = Math.min(Math.floor(Battery.percent / 10), icons.length - 1);
+							label.label = icons[index];
 						}
-						// console.log(label.label);
-					}]],
+					}, 'changed'),
 				}),
 				Revealer({
 					transition: 'slide_right',
-					'transition-duration': 350,
-					child: EventBox ({
-						onHover: () => hoverRevealer = true,
-						onHoverLost: () => hoverRevealer = false,
+					transition_duration: 350,
+					child: EventBox({
+						on_hover: () => { hoverRevealer = true; },
+						on_hover_lost: () => { hoverRevealer = false; },
 						child: Box({
 							css: 'min-width: 140px',
 							child: ProgressBar({
-								className: 'bb-progress',
+								class_name: 'bb-progress',
 								vpack: 'center',
-								connections: [[Battery, progress => {
+								setup: self => self.hook(Battery, progress => {
 									if (Battery.percent < 0) {return;}
-
 									progress.fraction = Battery.percent / 100;
-								}]],
+								}, 'changed'),
 							}),
 						}),
 					}),
-					connections: [[
-						100, // update every 100ms
-						(revealer) => {
-							// exec(`notify-send ${revealer.reveal_child}`);
-							if (hover || hoverRevealer) {
-								// console.log("Should reveal")
-								revealer.reveal_child = true;
-							} else {
-								// console.log("Should not reveal")
-								revealer.reveal_child = false;
-							}
-						},
-					]],
+					setup: self => self.poll(100, revealer => {
+						revealer.reveal_child = hover || hoverRevealer;
+					}),
 				}),
 			],
 		}),
@@ -473,52 +415,38 @@ function BatteryInfo() {
 
 function Notification() {
 	return Button({
-		className: 'bar-notification',
+		class_name: 'bar-notification',
 		child: Box({
 			children: [
 				Revealer({
 					transition: 'slide_right',
-					'transition-duration': 350,
+					transition_duration: 350,
 					child: Label({
-						className: 'bnf-label',
-						connections: [[Notifications, label => {
+						class_name: 'bnf-label',
+						setup: self => self.hook(Notifications, label => {
 							label.label = Notifications.popups[Notifications.popups.length - 1]?.summary || '';
-						}]],
+						}, 'changed'),
 					}),
-					connections: [[
-						Notifications, // update every 100ms
-						(revealer) => {
-							if (Notifications.popups.length > 0) {
-								revealer.reveal_child = true;
-							} else {
-								revealer.reveal_child = false;
-							}
-						},
-					]],
+					setup: self => self.hook(Notifications, revealer => {
+						revealer.reveal_child = Notifications.popups.length > 0;
+					}, 'changed'),
 				}),
 				Icon({
-					className: 'bnf-icon',
-					// icon: 'preferences-system-notifications-symbolic',
+					class_name: 'bnf-icon',
 					size: 18,
-					connections: [
-						[Notifications,
-							icon => {
-								if (Notifications.popups.length > 0) {
-									icon.icon = `${App.configDir}/assets/images/notif-alert.svg`;
-								} else {
-									icon.icon = `${App.configDir}/assets/images/notif-regular.svg`;
-								}
-							}],
-					],
+					setup: self => self.hook(Notifications, icon => {
+						if (Notifications.popups.length > 0) {
+							icon.icon = `${App.configDir}/assets/images/notif-alert.svg`;
+						} else {
+							icon.icon = `${App.configDir}/assets/images/notif-regular.svg`;
+						}
+					}, 'changed'),
 				}),
 			],
-			connections: [[
-				Notifications,
-				box => {
-					if (Notifications.popups[Notifications.popups.length - 1]?.urgency === 'critical') box.toggleClassName('bnf-notif-critical', true);
-					else box.toggleClassName('bnf-notif-critical', false);
-				},
-			]],
+			setup: self => self.hook(Notifications, box => {
+				const last = Notifications.popups[Notifications.popups.length - 1];
+				box.toggleClassName('bnf-notif-critical', last?.urgency === 'critical');
+			}, 'changed'),
 		}),
 	});
 }
@@ -526,55 +454,41 @@ function Notification() {
 function Gap() {
 	return Box({
 		hexpand: true,
-		width: 14,
+		width_request: 14,
 	});
 }
 
 function Separator(sep) {
-	if (sep) {
-		return Box({
-			className: 'bar-separator',
-			// hexpand: true,
-			// vexpand: true,
-			valign: 'center',
-			child: Label({
-				label: sep,
-			}),
-		});
-	} else {
-		return Box({
-			className: 'bar-separator',
-			// hexpand: true,
-			// vexpand: true,
-			valign: 'center',
-			child: Label({
-				label: '●',
-			}),
-		});
-	}
+	return Box({
+		class_name: 'bar-separator',
+		valign: 'center',
+		child: Label({
+			label: sep || '●',
+		}),
+	});
 }
 
 function Media() {
 	let hover = false;
 	return Button({
-		className: 'bar-media',
-		onPrimaryClick: () => Mpris.getPlayer('')?.playPause(),
-		onScrollUp: () => Mpris.getPlayer('')?.next(),
-		onScrollDown: () => Mpris.getPlayer('')?.previous(),
-		onHover: () => hover = true,
-		onHoverLost: () => hover = false,
+		class_name: 'bar-media',
+		on_primary_click: () => Mpris.getPlayer('')?.playPause(),
+		on_scroll_up: () => Mpris.getPlayer('')?.next(),
+		on_scroll_down: () => Mpris.getPlayer('')?.previous(),
+		on_hover: () => { hover = true; },
+		on_hover_lost: () => { hover = false; },
 		child: Box({
 			children: [
 				Icon({
-					className: 'bm-icon',
+					class_name: 'bm-icon',
 					icon: `${App.configDir}/assets/images/music.svg`,
 				}),
 				Revealer({
 					transition: 'slide_left',
-					'transition-duration': 350,
+					transition_duration: 350,
 					child: Label({
-						className: 'bm-title',
-						connections: [[Mpris, label => {
+						class_name: 'bm-title',
+						setup: self => self.hook(Mpris, label => {
 							const mpris = Mpris.getPlayer('');
 							let text = '';
 							if (mpris) {
@@ -583,22 +497,13 @@ function Media() {
 								} else if (mpris.trackTitle !== '') {
 									text = `${mpris.trackArtists.join(', ')} - ${mpris.trackTitle}`;
 								}
-							} else {
-								text = '';
 							}
 							label.label = text.length > 30 ? text.substring(0, 30) + '...' : text;
-						}]],
+						}, 'changed'),
 					}),
-					connections: [[
-						100, // update every 100ms
-						(revealer) => {
-							if (hover) {
-								revealer.reveal_child = true;
-							} else {
-								revealer.reveal_child = false;
-							}
-						},
-					]],
+					setup: self => self.poll(100, revealer => {
+						revealer.reveal_child = hover;
+					}),
 				}),
 			],
 		}),
@@ -607,18 +512,18 @@ function Media() {
 
 function SysTray() {
 	return Box({
-		className: 'bar-systray',
-		connections: [[SystemTray, box => {
+		class_name: 'bar-systray',
+		setup: self => self.hook(SystemTray, box => {
 			box.children = SystemTray.items.map(item => Button({
 				child: Icon(),
-				onPrimaryClick: (_, event) => item.activate(event),
-				onSecondaryClick: (_, event) => item.openMenu(event),
-				connections: [[item, button => {
+				on_primary_click: (_, event) => item.activate(event),
+				on_secondary_click: (_, event) => item.openMenu(event),
+				setup: button => button.hook(item, () => {
 					button.child.icon = item.icon;
-					button.tooltipMarkup = item.tooltipMarkup;
-				}]],
+					button.tooltip_markup = item.tooltip_markup;
+				}, 'changed'),
 			}));
-		}]],
+		}, 'changed'),
 	});
 }
 
@@ -633,7 +538,6 @@ export default {
 	NetworkInfo,
 	PowerMenu,
 	Notification,
-	// SystemInfo,  (disabled, see above)
 	Gap,
 	Separator,
 	Media,

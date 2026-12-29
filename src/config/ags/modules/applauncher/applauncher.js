@@ -93,25 +93,24 @@ function Applauncher({ width = 500, height = 500, spacing = 12 } = {}) {
 
 		// make entry.text empty on launch
 		// and update the list's children so it is sorted by frequency
-		connections: [[App, (_, name, visible) => {
+		setup: self => self.hook(App, (_, name, visible) => {
 			if (name !== windowName) {return;}
 
 			list.children = Applications.list.map(AppItem);
 
 			entry.text = '';
 			if (visible) {entry.grab_focus();}
-		}]],
+		}, 'window-toggled'),
 	});
 }
 
 export default () => Window({
 	name: windowName,
-	popup: true,
 	visible: false,
-	focusable: true,
+	keymode: 'on-demand',
 	child: Applauncher({
 		width: 500,
 		height: 500,
 		spacing: 12,
 	}),
-});
+}).keybind('Escape', () => App.closeWindow(windowName));
