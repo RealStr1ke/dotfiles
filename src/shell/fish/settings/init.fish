@@ -1,3 +1,8 @@
+# ssh-agent (systemd user socket)
+if test -S "$XDG_RUNTIME_DIR/ssh-agent.socket"
+    set -gx SSH_AUTH_SOCK "$XDG_RUNTIME_DIR/ssh-agent.socket"
+end
+
 # go
 if command -q go
     set --export GOPATH $HOME/go
@@ -33,6 +38,11 @@ if command -q atuin
     atuin init fish | source
 end
 
+# rbw
+if command -q rbw
+    rbw gen-completions fish | source
+end
+
 # FNM
 # if is-executable fnm
 # 	fnm env 2> /dev/null
@@ -50,4 +60,3 @@ end
 # 		source /usr/share/doc/find-the-command/ftc.fish quiet su noupdate noprompt
 # 	end
 # end
-
