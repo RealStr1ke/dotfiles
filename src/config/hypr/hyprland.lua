@@ -145,14 +145,14 @@ hl.on("hyprland.start", function()
 	-- idle lock, see hypridle.conf --
 	hl.exec_cmd("hypridle")
 
-	-- picks the device layout that matches the connected monitors (at login and on plug/unplug); restarts the watcher and logs to ~/.local/state/hypr/layout-watch.log --
+	-- monitor layout watcher --
 	hl.exec_cmd("~/.config/hypr/layouts/internal/layout-watch.sh")
 
 	-- copyq daemon --
 	-- hl.exec_cmd("copyq")
-	
+
 	-- rog control center --
-	hl.exec_cmd("rog-control-center")
+	hl.exec_cmd(apps.other.asus)
 
 	-- polkit --
 	-- hl.exec_cmd("/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1")
@@ -177,8 +177,11 @@ hl.on("hyprland.start", function()
 	-- network manager applet --
     hl.exec_cmd("nm-applet")
 
+    -- dbus activation environment --
+    hl.exec_cmd("dbus-update-activation-environment --all")
+
 	-- gnome keyring daemon --
-	hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
+    hl.exec_cmd("gnome-keyring-daemon --start --components=secrets")
 
 	-- hyprland language server --
 	hl.exec_cmd("hyprls")
