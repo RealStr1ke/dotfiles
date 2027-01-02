@@ -333,7 +333,9 @@ alias rsh="reset;echo;cd;pfetch"
 
 # Decimal 2 Hexadecimal
 # alias dec2hex="od -v -t x1"
-alias dec2hex='printf "%x\n" $1'
+function dec2hex -d "Convert a decimal number to hex"
+    printf "%x\n" $argv[1]
+end
 
 # Just a regular speedtest
 alias speedtest="wget -O /dev/null http://speed.transip.nl/100mb.bin"

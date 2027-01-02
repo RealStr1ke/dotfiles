@@ -297,7 +297,7 @@ alias rsh="reset;cd;pfetch"
 
 # Decimal 2 Hexadecimal
 # alias dec2hex="od -v -t x1"
-alias dec2hex='printf "%x\n" $1'
+dec2hex() { printf '%x\n' "$1"; }
 
 # Just a regular speedtest
 alias speedtest="wget -O /dev/null http://speed.transip.nl/100mb.bin"
