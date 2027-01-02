@@ -7,6 +7,7 @@
 
 import { promises as fs } from 'fs';
 import { join, dirname } from 'path';
+import toml from 'toml';
 import { getDotfilesDir } from './utils';
 
 /**
@@ -201,38 +202,24 @@ export class ThemeEngine {
 	 * Load theme configuration from config.toml
 	 */
 	private async loadThemeConfig(): Promise<{ wallpaper_mode: string; default_dark_theme: string; default_light_theme: string }> {
+		const defaults = {
+			wallpaper_mode: 'auto',
+			default_dark_theme: 'catppuccin-mocha',
+			default_light_theme: 'catppuccin-latte'
+		};
 		try {
 			const configPath = join(getDotfilesDir(), 'src/config.toml');
-			const configContent = await fs.readFile(configPath, 'utf-8');
-			
-			// Simple TOML parsing for theme section
-			const themeSection = configContent.match(/\[theme\]([\s\S]*?)(?=\[|$)/);
-			if (!themeSection) {
-				// Return defaults if no theme section found
-				return {
-					wallpaper_mode: 'auto',
-					default_dark_theme: 'catppuccin-mocha',
-					default_light_theme: 'catppuccin-latte'
-				};
-			}
-
-			const sectionContent = themeSection[1];
-			const wallpaperModeMatch = sectionContent.match(/wallpaper_mode\s*=\s*"([^"]+)"/);
-			const defaultDarkMatch = sectionContent.match(/default_dark_theme\s*=\s*"([^"]+)"/);
-			const defaultLightMatch = sectionContent.match(/default_light_theme\s*=\s*"([^"]+)"/);
+			const parsed = toml.parse(await fs.readFile(configPath, 'utf-8'));
+			const theme = parsed.theme ?? {};
 
 			return {
-				wallpaper_mode: wallpaperModeMatch?.[1] || 'auto',
-				default_dark_theme: defaultDarkMatch?.[1] || 'catppuccin-mocha',
-				default_light_theme: defaultLightMatch?.[1] || 'catppuccin-latte'
+				wallpaper_mode: theme.wallpaper_mode ?? defaults.wallpaper_mode,
+				default_dark_theme: theme.default_dark_theme ?? defaults.default_dark_theme,
+				default_light_theme: theme.default_light_theme ?? defaults.default_light_theme
 			};
 		} catch (error: any) {
-			console.warn('Could not load theme config, using defaults');
-			return {
-				wallpaper_mode: 'auto',
-				default_dark_theme: 'catppuccin-mocha',
-				default_light_theme: 'catppuccin-latte'
-			};
+			console.warn(`Could not load theme config, using defaults: ${error.message}`);
+			return defaults;
 		}
 	}
 
