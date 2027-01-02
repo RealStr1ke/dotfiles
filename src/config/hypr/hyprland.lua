@@ -471,6 +471,12 @@ hl.bind(keybind({keys.super, "W"}), hl.dsp.window.close())
 -- Toggle fullscreen
 hl.bind(keybind({keys.super, "F"}), hl.dsp.window.fullscreen({ action = "toggle" }))
 
+-- Toggle focus following mouse (runtime only, starts with follow mouse on by default)
+hl.bind(keybind({keys.super, keys.shift, "F"}), function()
+	local current = hl.get_config("input.follow_mouse")
+	hl.config({ input = { follow_mouse = current == 0 and 1 or 0 } })
+end)
+
 -- Float window
 hl.bind(keybind({keys.super, "S"}), hl.dsp.window.float({ action = "toggle" }))
 
