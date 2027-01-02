@@ -80,7 +80,10 @@ alias aocs="cd ~/Projects/GitHub/AoC && bun ./bin/run.js"
 # alias bat="\bat --theme=GitHub"
 
 # Hyprland
-alias hyprexec="hyprctl dispatch exec"
+function hyprexec -d "Run a command through Hyprland"
+    set -l cmd (string join ' ' -- $argv | string replace -a '\\' '\\\\' | string replace -a '"' '\\"')
+    hyprctl dispatch "hl.dsp.exec_cmd(\"$cmd\")"
+end
 
 # cat
 alias cat="cat -s"
@@ -234,7 +237,7 @@ alias cleanupspdl='find . -type f -name '\''.spotdl-cache'\'' -ls -delete'
 # |        Networking        |
 # ----------------------------
 alias pubip="curl 'https://api.ipify.org?format=json' | jq .ip"
-alias localip="ipconfig getifaddr en0"
+alias localip="ip -4 -br addr show scope global"
 alias ips="ifconfig -a | grep -o 'inet6\? \(addr:\)\?\s\?\(\(\([0-9]\+\.\)\{3\}[0-9]\+\)\|[a-fA-F0-9:]\+\)' | awk '{ sub(/inet6? (addr:)? ?/, \"\"); print }'"
 
 # API Requests
